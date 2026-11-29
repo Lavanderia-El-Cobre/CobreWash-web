@@ -235,6 +235,27 @@ puerto, lista ni zona; se firma exactamente su representación enviada. La toler
 temporal es de 60 segundos. Mantener relojes sincronizados y secretos fuera del
 navegador y logs. Sin origen verificable, las nuevas solicitudes fallan cerradas.
 
+Sin `CONTACT_RATE_LIMIT_SALT` las cotizaciones y las solicitudes de derechos
+responden 503 y el servidor registra `[contacto]` / `[privacidad]` en los logs.
+
+## Correos de cuenta (activar, restablecer, verificar)
+
+Los enlaces que envía Firebase Auth se completan en la página propia
+`/cuenta/accion` (`app/cuenta/accion/page.tsx`), en lugar de la página genérica
+de Firebase. Configuración única en Firebase Console → Authentication:
+
+1. **Settings → Authorized domains**: incluir `www.lavanderiaelcobrespa.com`.
+2. **Templates** → editar cualquier plantilla → *Customize action URL* →
+   `https://www.lavanderiaelcobrespa.com/cuenta/accion`. Aplica a todas las plantillas.
+3. En cada plantilla, ajustar nombre del remitente, asunto y (solo en
+   restablecimiento) el mensaje. Firebase no permite editar el cuerpo del correo
+   de verificación.
+
+Las invitaciones de cuentas creadas por el personal llevan `invitacion=1` en el
+enlace de retorno, por lo que la página muestra «Activa tu cuenta» en vez de
+«Restablece tu contraseña». Al definir la contraseña con el enlace, Firebase
+también confirma el correo. El retorno solo acepta rutas del mismo origen.
+
 ## Pruebas aisladas y publicación
 
 En el equipo configurado se usa WSL2 `CobreWash-Security` con Bubblewrap, red sin

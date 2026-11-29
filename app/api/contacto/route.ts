@@ -53,7 +53,11 @@ export async function POST(request: Request) {
     const previo = (await comprobar()).data.solicitudContacto;
     if (previo) return previo.hashContenido === hashContenido ? Response.json({ id: previo.id }) : Response.json({ error: "Esa solicitud ya fue recibida con otros datos." }, { status: 409 });
     const salt = process.env.CONTACT_RATE_LIMIT_SALT;
-    if (!salt || salt.length < 32) return Response.json({ error: "El canal de solicitudes no está disponible. Contáctanos por teléfono o correo." }, { status: 503 });
+    if (!salt || salt.length < 32) {
+      // Configuración del despliegue: sin este secreto ninguna cotización se guarda.
+      console.error("[contacto] CONTACT_RATE_LIMIT_SALT ausente o con menos de 32 caracteres: el formulario de cotización no puede guardar solicitudes.");
+      return Response.json({ error: "El canal de solicitudes no está disponible. Contáctanos por teléfono o correo." }, { status: 503 });
+    }
     const ip = origenSolicitud(request);
     const origen = createHmac("sha256", salt).update(ip).digest("hex");
     // Bucket de ventana fija de 1 hora (3.600.000 ms) vinculado al hash del origen.
