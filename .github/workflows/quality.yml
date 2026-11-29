@@ -54,7 +54,14 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: git diff --check "$BASE_SHA...$HEAD_SHA"
+        # Tras un push forzado (o al crear la rama) `before` no existe en el repositorio:
+        # se compara entonces contra el punto en común con main.
+        run: |
+          if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            BASE_SHA="$(git merge-base origin/main "$HEAD_SHA")"
+            echo "Base original no disponible; se revisa desde $BASE_SHA (merge-base con main)."
+          fi
+          git diff --check "$BASE_SHA...$HEAD_SHA"
 
       - name: Run tests
         run: pnpm test
