@@ -481,13 +481,13 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
               </a>
             </div>
 
-            <div className="hidden md:flex items-center gap-8">
+            <div className="hidden xl:flex items-center gap-8">
               <div className="flex items-baseline gap-6">
                 {navLinks.map((link) => (
                   <a
                     key={link.name}
                     href={link.href}
-                    className="text-stone-700 hover:text-brand-650 font-medium transition-colors duration-200 text-sm relative group"
+                    className="whitespace-nowrap text-stone-700 hover:text-brand-650 font-medium transition-colors duration-200 text-sm relative group"
                   >
                     {link.name}
                     <span className="absolute bottom-[-4px] left-0 w-0 h-0.5 bg-brand-500 transition-all duration-300 group-hover:w-full" />
@@ -498,7 +498,7 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
               <div className="flex items-center gap-3">
                 <button
                   onClick={openTracking}
-                  className="flex items-center justify-center gap-2 bg-white border border-stone-250 text-stone-700 hover:border-stone-400 hover:text-stone-900 px-4 py-2.5 rounded-xl font-bold text-sm shadow-sm transition-all duration-200 hover:scale-[1.02] cursor-pointer"
+                  className="whitespace-nowrap flex items-center justify-center gap-2 bg-white border border-stone-250 text-stone-700 hover:border-stone-400 hover:text-stone-900 px-4 py-2.5 rounded-xl font-bold text-sm shadow-sm transition-all duration-200 hover:scale-[1.02] cursor-pointer"
                 >
                   <Package className="w-4 h-4 text-stone-500" />
                   <span>Seguimiento</span>
@@ -508,7 +508,7 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
                   onClick={() => { void abrirIngreso(); }}
                   disabled={comprobandoSesion}
                   aria-busy={comprobandoSesion}
-                  className="flex items-center justify-center gap-2 bg-gradient-brand text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-premium hover:shadow-lg transition-all duration-200 hover:scale-[1.02] cursor-pointer"
+                  className="whitespace-nowrap flex items-center justify-center gap-2 bg-gradient-brand text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-premium hover:shadow-lg transition-all duration-200 hover:scale-[1.02] cursor-pointer"
                 >
                   {comprobandoSesion ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
                   <span>Iniciar Sesión</span>
@@ -516,7 +516,7 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
               </div>
             </div>
 
-            <div className="md:hidden">
+            <div className="xl:hidden">
               <button
                 onClick={() => setIsOpen(!isOpen)}
                 className="inline-flex items-center justify-center p-2 rounded-lg text-stone-750 hover:text-brand-600 focus:outline-none transition-colors"
@@ -535,9 +535,9 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.3 }}
-              className="md:hidden glass-nav bg-white/60 backdrop-blur-2xl backdrop-saturate-150 border-b border-brand-500/12 overflow-hidden"
+              className="xl:hidden w-full max-w-full glass-nav bg-white/60 backdrop-blur-2xl backdrop-saturate-150 border-b border-brand-500/12 overflow-hidden"
             >
-              <div className="px-4 pt-2 pb-6 space-y-3 sm:px-3">
+              <div className="max-w-7xl mx-auto px-4 pt-2 pb-6 space-y-3 sm:px-6">
                 {navLinks.map((link) => (
                   <a
                     key={link.name}
@@ -548,21 +548,21 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
                     {link.name}
                   </a>
                 ))}
-                <div className="pt-4 border-t border-stone-100 grid grid-cols-2 gap-3 px-3">
+                <div className="pt-4 border-t border-stone-100 grid grid-cols-1 sm:grid-cols-2 gap-3 px-3">
                   <button
                     onClick={openTracking}
-                    className="flex items-center justify-center gap-2 bg-white border border-stone-250 text-stone-700 py-3 rounded-xl font-bold text-sm shadow-sm"
+                    className="w-full min-w-0 flex items-center justify-center gap-2 bg-white border border-stone-250 text-stone-700 py-3 px-4 rounded-xl font-bold text-sm shadow-sm"
                   >
-                    <Package className="w-4 h-4 text-stone-500" />
+                    <Package className="w-4 h-4 shrink-0 text-stone-500" />
                     <span>Seguimiento</span>
                   </button>
                   <button
                     onClick={() => { void abrirIngreso(); }}
                     disabled={comprobandoSesion}
                     aria-busy={comprobandoSesion}
-                    className="flex items-center justify-center gap-2 bg-gradient-brand text-white py-3 rounded-xl font-bold text-sm shadow-sm"
+                    className="w-full min-w-0 flex items-center justify-center gap-2 bg-gradient-brand text-white py-3 px-4 rounded-xl font-bold text-sm shadow-sm"
                   >
-                    {comprobandoSesion ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
+                    {comprobandoSesion ? <RefreshCw className="w-4 h-4 shrink-0 animate-spin" /> : <LogIn className="w-4 h-4 shrink-0" />}
                     <span>Iniciar Sesión</span>
                   </button>
                 </div>

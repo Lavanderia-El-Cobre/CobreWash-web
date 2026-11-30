@@ -25,6 +25,7 @@
     "dataconnect:compile:web": "node scripts/prepare-production-test.mjs --sdk && firebase dataconnect:sdk:generate --config scratch/production-test/firebase.json && node scripts/normalize-generated.mjs",
     "test:estabilizacion": "node scripts/prepare-production-test.mjs && firebase emulators:exec --only dataconnect --project demo-production --config scratch/production-test/firebase.json \"node scripts/test-estabilizacion.mjs\"",
     "test:movil": "node scripts/prepare-production-test.mjs && firebase emulators:exec --only dataconnect --project demo-production --config scratch/production-test/firebase.json \"node scripts/test-movil.mjs\"",
+    "test:carga": "node scripts/prepare-production-test.mjs && firebase emulators:exec --only dataconnect --project demo-production --config scratch/production-test/firebase.json \"node scripts/test-carga.mjs\"",
     "dataconnect:movil": "node scripts/generar-mutaciones-movil.mjs"
   },
   "dependencies": {

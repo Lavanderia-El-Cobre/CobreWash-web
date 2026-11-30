@@ -122,9 +122,12 @@ components/          Componentes de UI
   └─ layout/         Navbar y Footer compartidos
 lib/                 Utilidades y helpers
 dataconnect/         Esquema de datos (Firebase Data Connect / PostgreSQL)
+docs/                Documentación técnica (arquitectura, APIs, flujos y cumplimiento)
 src/                 SDK generado de Data Connect
 public/              Recursos estáticos
 ```
+
+Consulta la documentación técnica completa de arquitectura, endpoints HTTP, conectores Data Connect y flujos principales en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
 
 ---
 
