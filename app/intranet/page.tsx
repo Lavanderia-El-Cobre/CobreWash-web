@@ -57,9 +57,9 @@ export default function DashboardPage() {
 
   useEffect(() => {
     void Promise.resolve().then(() => cargar());
-    // Refresca cada 10 s y al recuperar foco solo si la pestaña está visible para evitar consultas ociosas.
+    // Refresca cada 3 s y al recuperar foco solo si la pestaña está visible para mantener la vista sincronizada.
     const refrescar = () => { if (document.visibilityState === "visible") void cargar(true); };
-    const interval = window.setInterval(refrescar, 10_000);
+    const interval = window.setInterval(refrescar, 3_000);
     window.addEventListener("focus", refrescar);
     return () => { window.clearInterval(interval); window.removeEventListener("focus", refrescar); };
   }, [cargar]);
@@ -86,7 +86,7 @@ export default function DashboardPage() {
   const total = pendientes + enProceso + listas;
 
   return <div className="min-h-screen space-y-6 p-4 text-stone-900 sm:p-6 dark:text-stone-100">
-    <EncabezadoSeccion antetitulo="Operaciones · Datos en tiempo real" titulo="Panel de producción" descripcion="Vista global actualizada automáticamente cada 10 segundos." acciones={<button onClick={() => void cargar()} className={BOTON_ENCABEZADO}><RefreshCw className="h-4 w-4" />Actualizar ahora</button>} />
+    <EncabezadoSeccion antetitulo="Operaciones · Datos en tiempo real" titulo="Panel de producción" descripcion="Vista global actualizada automáticamente cada 3 segundos." acciones={<button onClick={() => void cargar()} className={BOTON_ENCABEZADO}><RefreshCw className="h-4 w-4" />Actualizar ahora</button>} />
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
 
     <section className="grid grid-cols-2 gap-3 xl:grid-cols-5">{[

@@ -1,4 +1,5 @@
 import { sendEmailVerification, sendPasswordResetEmail, type ActionCodeSettings, type Auth, type User } from "firebase/auth";
+import { DESTINO_INGRESO, PARAMETRO_INVITACION } from "@/lib/firebase/enlaces-correo";
 
 /**
  * Las cuentas creadas desde esta fecha deben verificar su correo antes de
@@ -38,8 +39,8 @@ const CODIGOS_RETORNO = new Set(["auth/unauthorized-continue-uri", "auth/invalid
  * dominio aún no está autorizado en Firebase Auth, reintenta sin enlace de
  * retorno para no bloquear el envío.
  */
-async function conRetorno(enviar: (ajustes?: ActionCodeSettings) => Promise<void>) {
-  const url = typeof window === "undefined" ? undefined : new URL("/?login=1", window.location.origin).toString();
+async function conRetorno(enviar: (ajustes?: ActionCodeSettings) => Promise<void>, ruta = DESTINO_INGRESO) {
+  const url = typeof window === "undefined" ? undefined : new URL(ruta, window.location.origin).toString();
   if (!url) return enviar();
   try {
     await enviar({ url });
@@ -64,9 +65,13 @@ export function enviarVerificacion(user: User) {
   return conRetorno((ajustes) => sendEmailVerification(user, ajustes ?? null));
 }
 
-/** Invitación para cuentas creadas por el personal: el cliente define su contraseña. */
+/**
+ * Invitación para cuentas creadas por el personal: el cliente define su contraseña.
+ * El retorno lleva `invitacion=1` para que `/cuenta/accion` muestre «Activa tu cuenta»
+ * en vez de «Restablece tu contraseña» (Firebase usa el mismo enlace para ambos).
+ */
 export function enviarInvitacion(auth: Auth, email: string) {
-  return conRetorno((ajustes) => sendPasswordResetEmail(auth, email, ajustes));
+  return conRetorno((ajustes) => sendPasswordResetEmail(auth, email, ajustes), `${DESTINO_INGRESO}&${PARAMETRO_INVITACION}=1`);
 }
 
 /**

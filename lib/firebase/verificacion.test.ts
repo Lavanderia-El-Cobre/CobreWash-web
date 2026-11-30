@@ -22,6 +22,12 @@ it("el enlace vuelve al inicio de sesión del sitio", async () => {
   expect(m.verificar).toHaveBeenCalledWith(user, { url: `${window.location.origin}/?login=1` });
 });
 
+it("la invitación marca el retorno para mostrar «Activa tu cuenta»", async () => {
+  const auth = {} as Auth;
+  await enviarInvitacion(auth, "a@b.cl");
+  expect(m.reset).toHaveBeenCalledWith(auth, "a@b.cl", { url: `${window.location.origin}/?login=1&invitacion=1` });
+});
+
 it("si el dominio no está autorizado en Firebase reintenta sin enlace de retorno", async () => {
   m.reset.mockRejectedValueOnce({ code: "auth/unauthorized-continue-uri" }).mockResolvedValueOnce(undefined);
   const auth = {} as Auth;

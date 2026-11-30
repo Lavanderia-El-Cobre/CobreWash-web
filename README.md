@@ -122,9 +122,12 @@ components/          Componentes de UI
   └─ layout/         Navbar y Footer compartidos
 lib/                 Utilidades y helpers
 dataconnect/         Esquema de datos (Firebase Data Connect / PostgreSQL)
+docs/                Documentación técnica (arquitectura, APIs, flujos y cumplimiento)
 src/                 SDK generado de Data Connect
 public/              Recursos estáticos
 ```
+
+Consulta la documentación técnica completa de arquitectura, endpoints HTTP, conectores Data Connect y flujos principales en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
 
 ---
 
@@ -234,6 +237,27 @@ saltos de línea reales y sin salto final. La IP debe provenir de la conexión, 
 puerto, lista ni zona; se firma exactamente su representación enviada. La tolerancia
 temporal es de 60 segundos. Mantener relojes sincronizados y secretos fuera del
 navegador y logs. Sin origen verificable, las nuevas solicitudes fallan cerradas.
+
+Sin `CONTACT_RATE_LIMIT_SALT` las cotizaciones y las solicitudes de derechos
+responden 503 y el servidor registra `[contacto]` / `[privacidad]` en los logs.
+
+## Correos de cuenta (activar, restablecer, verificar)
+
+Los enlaces que envía Firebase Auth se completan en la página propia
+`/cuenta/accion` (`app/cuenta/accion/page.tsx`), en lugar de la página genérica
+de Firebase. Configuración única en Firebase Console → Authentication:
+
+1. **Settings → Authorized domains**: incluir `www.lavanderiaelcobrespa.com`.
+2. **Templates** → editar cualquier plantilla → *Customize action URL* →
+   `https://www.lavanderiaelcobrespa.com/cuenta/accion`. Aplica a todas las plantillas.
+3. En cada plantilla, ajustar nombre del remitente, asunto y (solo en
+   restablecimiento) el mensaje. Firebase no permite editar el cuerpo del correo
+   de verificación.
+
+Las invitaciones de cuentas creadas por el personal llevan `invitacion=1` en el
+enlace de retorno, por lo que la página muestra «Activa tu cuenta» en vez de
+«Restablece tu contraseña». Al definir la contraseña con el enlace, Firebase
+también confirma el correo. El retorno solo acepta rutas del mismo origen.
 
 ## Pruebas aisladas y publicación
 

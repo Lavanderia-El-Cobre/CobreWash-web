@@ -92,7 +92,7 @@ function SeguimientoContenido({ buscarInicial, comandaInicial }: { buscarInicial
     const contador = solicitud;
     const timer = window.setTimeout(() => void cargar(), 250);
     const refrescar = () => { if (document.visibilityState === "visible") void cargar(true); };
-    const interval = window.setInterval(refrescar, 10000);
+    const interval = window.setInterval(refrescar, 3000);
     window.addEventListener("focus", refrescar);
     return () => {
       ++contador.current;

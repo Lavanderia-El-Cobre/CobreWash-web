@@ -42,7 +42,10 @@ export async function leerJsonLimitado(request: Request) {
  */
 export async function limitarDerechos(request: Request, db: ReturnType<typeof serviciosAdmin>["db"]) {
   const salt = process.env.CONTACT_RATE_LIMIT_SALT;
-  if (!salt || salt.length < 32) throw new ErrorPrivacidad(503, "El canal está temporalmente indisponible. Utiliza los datos de contacto de la página de privacidad.");
+  if (!salt || salt.length < 32) {
+    console.error("[privacidad] CONTACT_RATE_LIMIT_SALT ausente o con menos de 32 caracteres: el formulario de derechos no puede recibir solicitudes.");
+    throw new ErrorPrivacidad(503, "El canal está temporalmente indisponible. Utiliza los datos de contacto de la página de privacidad.");
+  }
   let origen: string;
   try { origen = origenSolicitud(request); }
   catch (error) {

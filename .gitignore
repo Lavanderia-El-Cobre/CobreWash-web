@@ -93,6 +93,7 @@ skills-lock.json
 .aider*
 .artifacts/
 
-# Mantener solo el README principal; las guías Markdown generadas no se versionan.
+# Mantener el README principal y la documentación técnica en docs/; otras guías Markdown locales no se versionan.
 *.md
 !/README.md
+!/docs/*.md
