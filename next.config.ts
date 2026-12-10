@@ -23,6 +23,12 @@ const cspHeader = `
  * `camera=(self)` permanece habilitada para el escaneo de códigos QR y la captura fotográfica.
  */
 const nextConfig: NextConfig = {
+  turbopack: {
+    resolveAlias: {
+      // unzipper (vía ExcelJS) requiere el SDK de S3 solo para leer ZIP remotos; ver lib/sin-aws-s3.ts.
+      "@aws-sdk/client-s3": "./lib/sin-aws-s3.ts",
+    },
+  },
   async headers() {
     return [{ source: "/:path*", headers: [
       { key: "Referrer-Policy", value: "no-referrer" },
