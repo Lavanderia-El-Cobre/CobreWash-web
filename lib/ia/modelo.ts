@@ -30,6 +30,7 @@ export interface Compra {
 export interface Produccion {
   servicioId: string;
   fecha: string;
+  /** Kg equivalentes: kg reales × factor de consumo de la prenda (1 si no aplica). */
   kg: number;
   origen: Origen;
 }

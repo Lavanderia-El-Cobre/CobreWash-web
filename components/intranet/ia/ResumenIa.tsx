@@ -366,7 +366,7 @@ export default function ResumenIa({
                 </table>
               </div>
             ) : (
-              <p className="rounded-xl bg-stone-50 p-4 text-sm text-stone-500 dark:bg-white/5">Aún no hay dosis definidas. Configúralas en la pestaña Dosis por servicio.</p>
+              <p className="rounded-xl bg-stone-50 p-4 text-sm text-stone-500 dark:bg-white/5">Aún no hay dosis definidas. Configúralas en la pestaña Dosis por servicio y prenda.</p>
             )}
           </div>
         </div>

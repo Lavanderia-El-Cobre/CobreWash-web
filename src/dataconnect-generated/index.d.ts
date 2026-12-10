@@ -1225,6 +1225,23 @@ export interface GetComprobanteDerechoVariables {
   id: UUIDString;
 }
 
+export interface GetConsumoPrendasIaData {
+  tipoPrendas: ({
+    id: UUIDString;
+    nombre: string;
+    factorConsumo: number;
+  } & TipoPrenda_Key)[];
+  comandaDetalles: ({
+    tipoPrendaId: UUIDString;
+    tipoServicioId: UUIDString;
+    pesoKg?: number | null;
+  })[];
+}
+
+export interface GetConsumoPrendasIaVariables {
+  desde: TimestampString;
+}
+
 export interface GetConteosInventarioData {
   conteoInventarios: ({
     id: UUIDString;
@@ -1306,6 +1323,11 @@ export interface GetDatosEntrenamientoIaData {
   comandaDetalles: ({
     tipoServicioId: UUIDString;
     pesoKg?: number | null;
+    tipoPrenda: {
+      id: UUIDString;
+      nombre: string;
+      factorConsumo: number;
+    } & TipoPrenda_Key;
     comanda: {
       fechaRecepcion: TimestampString;
     };
@@ -1392,6 +1414,14 @@ export interface GetEtapasProduccionData {
     descripcion?: string | null;
     tiempoEstimadoMin?: number | null;
   } & EtapaProduccion_Key)[];
+}
+
+export interface GetFactoresPrendaIaData {
+  tipoPrendas: ({
+    id: UUIDString;
+    nombre: string;
+    factorConsumo: number;
+  } & TipoPrenda_Key)[];
 }
 
 export interface GetFichasClientesData {
@@ -2564,6 +2594,15 @@ export interface GuardarConfiguracionIaVariables {
   incluirSimulado: boolean;
 }
 
+export interface GuardarFactorPrendaData {
+  tipoPrenda_update?: TipoPrenda_Key | null;
+}
+
+export interface GuardarFactorPrendaVariables {
+  tipoPrendaId: UUIDString;
+  factorConsumo: number;
+}
+
 export interface GuardarTasaConsumoData {
   tasaConsumo_upsert: TasaConsumo_Key;
 }
@@ -3486,6 +3525,42 @@ export const getModeloComandaIaRef: GetModeloComandaIaRef;
 
 export function getModeloComandaIa(options?: ExecuteQueryOptions): QueryPromise<GetModeloComandaIaData, undefined>;
 export function getModeloComandaIa(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<GetModeloComandaIaData, undefined>;
+
+interface GetFactoresPrendaIaRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (): QueryRef<GetFactoresPrendaIaData, undefined>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect): QueryRef<GetFactoresPrendaIaData, undefined>;
+  operationName: string;
+}
+export const getFactoresPrendaIaRef: GetFactoresPrendaIaRef;
+
+export function getFactoresPrendaIa(options?: ExecuteQueryOptions): QueryPromise<GetFactoresPrendaIaData, undefined>;
+export function getFactoresPrendaIa(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<GetFactoresPrendaIaData, undefined>;
+
+interface GetConsumoPrendasIaRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: GetConsumoPrendasIaVariables): QueryRef<GetConsumoPrendasIaData, GetConsumoPrendasIaVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: GetConsumoPrendasIaVariables): QueryRef<GetConsumoPrendasIaData, GetConsumoPrendasIaVariables>;
+  operationName: string;
+}
+export const getConsumoPrendasIaRef: GetConsumoPrendasIaRef;
+
+export function getConsumoPrendasIa(vars: GetConsumoPrendasIaVariables, options?: ExecuteQueryOptions): QueryPromise<GetConsumoPrendasIaData, GetConsumoPrendasIaVariables>;
+export function getConsumoPrendasIa(dc: DataConnect, vars: GetConsumoPrendasIaVariables, options?: ExecuteQueryOptions): QueryPromise<GetConsumoPrendasIaData, GetConsumoPrendasIaVariables>;
+
+interface GuardarFactorPrendaRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: GuardarFactorPrendaVariables): MutationRef<GuardarFactorPrendaData, GuardarFactorPrendaVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: GuardarFactorPrendaVariables): MutationRef<GuardarFactorPrendaData, GuardarFactorPrendaVariables>;
+  operationName: string;
+}
+export const guardarFactorPrendaRef: GuardarFactorPrendaRef;
+
+export function guardarFactorPrenda(vars: GuardarFactorPrendaVariables): MutationPromise<GuardarFactorPrendaData, GuardarFactorPrendaVariables>;
+export function guardarFactorPrenda(dc: DataConnect, vars: GuardarFactorPrendaVariables): MutationPromise<GuardarFactorPrendaData, GuardarFactorPrendaVariables>;
 
 interface RegistrarConteoInventarioRef {
   /* Allow users to create refs without passing in DataConnect */

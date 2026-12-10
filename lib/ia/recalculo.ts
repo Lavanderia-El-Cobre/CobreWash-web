@@ -2,6 +2,7 @@ import { ajustarModelo } from "./ajuste";
 import type { Compra, Conteo, MetodoError, Origen, Produccion } from "./modelo";
 import { clasificarMovimiento, construirObservaciones, type ClaseMovimiento } from "./periodos";
 import { consumoDiarioEstimado, consumoDiarioReciente } from "./prediccion";
+import { factorValido } from "./prendas";
 import { convertirTasa, tasasPorInsumo } from "./tasas";
 
 /** Nombre descriptivo registrado en el historial de versiones de ModeloIa. */
@@ -22,7 +23,11 @@ export interface DatosRecalculo {
     insumoId: string; fecha: string; cantidad: number; origen: Origen;
     tipoMovimiento: "ENTRADA" | "SALIDA"; clase?: ClaseMovimiento | null; motivo?: string | null;
   }[];
-  comandaDetalles: { tipoServicioId: string; pesoKg?: number | null; comanda: { fechaRecepcion: string } }[];
+  comandaDetalles: {
+    tipoServicioId: string; pesoKg?: number | null; comanda: { fechaRecepcion: string };
+    /** IA01: prenda de la línea con su factor de consumo. Ausente en datos anteriores: factor 1. */
+    tipoPrenda?: { id: string; nombre: string; factorConsumo: number } | null;
+  }[];
   produccionSimuladas: { tipoServicioId: string; fecha: string; kg: number }[];
   modelos: { _count: number }[];
 }
@@ -45,6 +50,8 @@ export interface DetalleAjuste {
   }[];
   descartados: { insumo: string; desde: string; hasta: string; motivo: string }[];
   totalDescartados: number;
+  /** IA01: factores de prenda usados en este ajuste y kg reales de cada una. */
+  prendas?: { prendaId: string; nombre: string; factor: number; kg: number }[];
 }
 
 const uuid = (id: string) => id.replaceAll("-", "").toLowerCase();
@@ -71,9 +78,23 @@ export function prepararRecalculo(datos: DatosRecalculo, opciones: { id: string;
   const compras: Compra[] = datos.movimientoInventarios
     .filter((m) => clasificarMovimiento(m) === "COMPRA")
     .map((m) => ({ insumoId: uuid(m.insumoId), fecha: m.fecha, cantidad: m.cantidad, origen: m.origen }));
-  const produccionReal: Produccion[] = datos.comandaDetalles
-    .filter((d) => (d.pesoKg ?? 0) > 0)
-    .map((d) => ({ servicioId: uuid(d.tipoServicioId), fecha: d.comanda.fechaRecepcion, kg: d.pesoKg!, origen: "REAL" }));
+  // IA01: cada línea aporta kg equivalentes = kg × factor de su prenda, así las
+  // tasas aprendidas por servicio son "por kg de prenda promedio" y la
+  // estimación puede repartir el consumo por tipo de prenda.
+  const lineasConKg = datos.comandaDetalles.filter((d) => (d.pesoKg ?? 0) > 0);
+  const produccionReal: Produccion[] = lineasConKg
+    .map((d) => ({
+      servicioId: uuid(d.tipoServicioId), fecha: d.comanda.fechaRecepcion,
+      kg: d.pesoKg! * factorValido(d.tipoPrenda?.factorConsumo), origen: "REAL",
+    }));
+  const resumenPrendas = new Map<string, { prendaId: string; nombre: string; factor: number; kg: number }>();
+  for (const d of lineasConKg) {
+    if (!d.tipoPrenda) continue;
+    const id = uuid(d.tipoPrenda.id);
+    const actual = resumenPrendas.get(id) ?? { prendaId: id, nombre: d.tipoPrenda.nombre, factor: factorValido(d.tipoPrenda.factorConsumo), kg: 0 };
+    actual.kg = redondear(actual.kg + d.pesoKg!);
+    resumenPrendas.set(id, actual);
+  }
   const produccion: Produccion[] = [
     ...produccionReal,
     ...datos.produccionSimuladas.map((p) => ({ servicioId: uuid(p.tipoServicioId), fecha: p.fecha, kg: p.kg, origen: "SIMULADO" as const })),
@@ -111,6 +132,7 @@ export function prepararRecalculo(datos: DatosRecalculo, opciones: { id: string;
       insumo: nombreInsumo.get(d.insumoId)?.nombre ?? "Insumo inactivo", desde: d.desde, hasta: d.hasta, motivo: d.motivo,
     })),
     totalDescartados: descartados.length,
+    prendas: [...resumenPrendas.values()].sort((a, b) => b.kg - a.kg),
   };
 
   const tasasActualizadas = detalle.insumos.flatMap((i) => i.tasas.map((t) => {

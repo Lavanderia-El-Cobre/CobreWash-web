@@ -9,6 +9,7 @@ import HistorialIa from "@/components/intranet/ia/HistorialIa";
 import ResumenIa from "@/components/intranet/ia/ResumenIa";
 import SimulacionIa from "@/components/intranet/ia/SimulacionIa";
 import TasasIa from "@/components/intranet/ia/TasasIa";
+import PrendasIa from "@/components/intranet/ia/PrendasIa";
 import { AvisoFlotante, type Aviso, type PestanaIa } from "@/components/intranet/ia/ui";
 import EncabezadoSeccion from "@/components/intranet/EncabezadoSeccion";
 import { dataConnect } from "@/lib/firebase/client";
@@ -17,7 +18,7 @@ import { getPanelIa, type GetPanelIaData } from "@/src/dataconnect-generated";
 
 const PESTANAS: readonly { id: PestanaIa; etiqueta: string; icono: React.ElementType }[] = [
   { id: "resumen", etiqueta: "Predicción y stock", icono: Gauge },
-  { id: "tasas", etiqueta: "Dosis por servicio", icono: Table2 },
+  { id: "tasas", etiqueta: "Dosis por servicio y prenda", icono: Table2 },
   { id: "datos", etiqueta: "Cargar datos", icono: Database },
   { id: "laboratorio", etiqueta: "Pruebas e historial", icono: FlaskConical },
 ];
@@ -130,7 +131,10 @@ export default function ModuloIaPage() {
             />
           )}
           {pestana === "tasas" && (
-            <TasasIa panel={panel} recargar={recargar} avisar={avisar} onCambioDatos={marcarPendiente} />
+            <div className="space-y-6">
+              <TasasIa panel={panel} recargar={recargar} avisar={avisar} onCambioDatos={marcarPendiente} />
+              <PrendasIa panel={panel} avisar={avisar} onCambioDatos={marcarPendiente} />
+            </div>
           )}
           {pestana === "datos" && (
             <DatosIa panel={panel} recargar={recargar} avisar={avisar} onCambioDatos={marcarPendiente} irAPestana={setPestana} />

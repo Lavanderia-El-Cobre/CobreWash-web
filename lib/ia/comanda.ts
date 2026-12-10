@@ -1,10 +1,13 @@
 import { DESVIACION_PREVIA } from "./ajuste";
-import { estimarComanda } from "./prediccion";
+import { estimarComanda, type LineaComanda } from "./prediccion";
+import { factorDePrenda, indicePrendas, type PrendaFactor } from "./prendas";
 import { leerDetalleAjuste } from "./recalculo";
 import { tasasPorInsumo } from "./tasas";
 
 /** Cota superior razonable para el peso total de una comanda individual (kg). */
 export const PESO_MAXIMO_KG = 10_000;
+/** Diferencia admitida entre el peso total y la suma por prenda (redondeos a 0,01 kg). */
+export const TOLERANCIA_PESO_KG = 0.05;
 // Data Connect puede devolver UUID con o sin guiones según el origen; se normalizan para cruzar mapas.
 const uuid = (id: string) => id.replaceAll("-", "").toLowerCase();
 
@@ -59,13 +62,26 @@ export interface ModeloComanda {
   tasaConsumos: { tipoServicioId: string; insumoId: string; tasaInicial: number; tasaActual: number; unidad: string }[];
   insumos: { id: string; nombre: string; unidadMedida: string; stockActual: number }[];
   modeloVigente: { desviacionRelativa?: number | null; tasasJson?: string | null }[];
+  /** Factores por tipo de prenda (GetFactoresPrendaIa). Sin ellos, todas valen 1. */
+  tipoPrendas?: PrendaFactor[] | null;
+}
+
+/** Parte del peso de la comanda que corresponde a un tipo de prenda. */
+export interface PesoPrenda {
+  prendaId: string | null;
+  nombre: string;
+  kg: number;
 }
 
 /**
  * Estima el consumo de una comanda con las tasas actuales: rango según la
  * desviación de cada insumo en el último ajuste y alerta si el stock no alcanza.
+ *
+ * Con `prendas` (el peso repartido por tipo de prenda) cada kg se pondera por el
+ * factor de su prenda y el resultado incluye el desglose por prenda (IA01). Si
+ * las partes no suman el peso total, se usa el peso total como prenda promedio.
  */
-export function estimarConsumoComanda(modelo: ModeloComanda, servicioId: string, kg: number) {
+export function estimarConsumoComanda(modelo: ModeloComanda, servicioId: string, kg: number, prendas?: PesoPrenda[]) {
   const insumos = modelo.insumos.map((i) => ({ ...i, id: uuid(i.id) }));
   const { tasas } = tasasPorInsumo(
     modelo.tasaConsumos.map((t) => ({ ...t, servicioId: uuid(t.tipoServicioId), insumoId: uuid(t.insumoId) })),
@@ -75,8 +91,19 @@ export function estimarConsumoComanda(modelo: ModeloComanda, servicioId: string,
   const general = vigente?.desviacionRelativa ?? DESVIACION_PREVIA;
   const desviaciones: Record<string, number> = Object.fromEntries(insumos.map((i) => [i.id, general]));
   for (const i of leerDetalleAjuste(vigente?.tasasJson)?.insumos ?? []) desviaciones[uuid(i.insumoId)] = i.desviacionRelativa;
+  const indice = indicePrendas(modelo.tipoPrendas);
+  const partes = (prendas ?? []).filter((p) => Number.isFinite(p.kg) && p.kg > 0);
+  const sumaPartes = partes.reduce((s, p) => s + p.kg, 0);
+  const servicio = uuid(servicioId);
+  const lineas: LineaComanda[] = partes.length && Math.abs(sumaPartes - kg) <= TOLERANCIA_PESO_KG
+    ? partes.map((p) => ({
+      servicioId: servicio, kg: p.kg,
+      prendaId: p.prendaId ? uuid(p.prendaId) : null, prendaNombre: p.nombre,
+      factor: factorDePrenda(indice, p.prendaId),
+    }))
+    : [{ servicioId: servicio, kg }];
   return estimarComanda({
-    lineas: [{ servicioId: uuid(servicioId), kg }],
+    lineas,
     tasas,
     insumos,
     margenSeguridad: modelo.configuracionIa?.margenSeguridad ?? 0.15,

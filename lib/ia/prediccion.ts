@@ -1,10 +1,35 @@
 import { DESVIACION_PREVIA } from "./ajuste";
 import type { Observacion, Produccion, TasaServicio } from "./modelo";
+import { factorValido } from "./prendas";
 
-/** Peso procesado de un tipo de servicio dentro de una comanda. */
+/** Peso procesado de un tipo de servicio (y opcionalmente de una prenda) dentro de una comanda. */
 export interface LineaComanda {
   servicioId: string;
   kg: number;
+  /** Tipo de prenda de la línea (IA01). Sin prenda, la línea cuenta como prenda promedio. */
+  prendaId?: string | null;
+  prendaNombre?: string;
+  /** Consumo relativo de la prenda (ver lib/ia/prendas.ts); 1 si se omite. */
+  factor?: number;
+}
+
+/** Consumo estimado de un insumo atribuible a un tipo de prenda. */
+export interface ConsumoPrendaInsumo {
+  insumoId: string;
+  nombre: string;
+  unidad: string;
+  estimado: number;
+}
+
+/** Desglose del consumo de una comanda (o período) por tipo de prenda (IA01). */
+export interface DesglosePrenda {
+  /** null agrupa las líneas sin prenda identificada. */
+  prendaId: string | null;
+  nombre: string;
+  kg: number;
+  factor: number;
+  kgEquivalentes: number;
+  insumos: ConsumoPrendaInsumo[];
 }
 
 /** Datos mínimos de un insumo necesarios para estimar consumo y contrastar stock. */
@@ -33,16 +58,64 @@ export interface EstimacionInsumo {
   nivel: NivelStock;
 }
 
-/** Suma los kg por servicio, ignorando líneas vacías o inválidas. */
+/**
+ * Suma los kg equivalentes (kg × factor de la prenda) por servicio, ignorando
+ * líneas vacías o inválidas. Sin factor, los kg equivalentes son los kg reales.
+ */
 export function kgPorServicio(lineas: LineaComanda[]): Record<string, number> {
   const total: Record<string, number> = {};
-  for (const l of lineas) if (Number.isFinite(l.kg) && l.kg > 0) total[l.servicioId] = (total[l.servicioId] ?? 0) + l.kg;
+  for (const l of lineas) {
+    if (Number.isFinite(l.kg) && l.kg > 0) total[l.servicioId] = (total[l.servicioId] ?? 0) + l.kg * factorValido(l.factor);
+  }
   return total;
 }
 
 /**
+ * Atribuye el consumo estimado a cada tipo de prenda:
+ *   consumo(prenda, insumo) = Σ kg_línea × factor_prenda × tasa(servicio, insumo)
+ * La suma de todas las prendas coincide con la estimación total de estimarComanda.
+ */
+export function desglosarPorPrenda(entrada: {
+  lineas: LineaComanda[];
+  tasas: Record<string, TasaServicio[]>;
+  insumos: InsumoStock[];
+}): DesglosePrenda[] {
+  const grupos = new Map<string, DesglosePrenda & { consumo: Map<string, number> }>();
+  const tasaDe = new Map<string, number>();
+  for (const [insumoId, lista] of Object.entries(entrada.tasas)) {
+    for (const t of lista) tasaDe.set(`${t.servicioId}|${insumoId}`, t.tasaActual);
+  }
+  for (const l of entrada.lineas) {
+    if (!Number.isFinite(l.kg) || l.kg <= 0) continue;
+    const clave = l.prendaId ?? `sin-prenda:${l.prendaNombre ?? ""}`;
+    const factor = factorValido(l.factor);
+    let grupo = grupos.get(clave);
+    if (!grupo) {
+      grupo = { prendaId: l.prendaId ?? null, nombre: l.prendaNombre || "Sin tipo de prenda", kg: 0, factor, kgEquivalentes: 0, insumos: [], consumo: new Map() };
+      grupos.set(clave, grupo);
+    }
+    grupo.kg += l.kg;
+    grupo.kgEquivalentes += l.kg * factor;
+    for (const insumo of entrada.insumos) {
+      const tasa = tasaDe.get(`${l.servicioId}|${insumo.id}`);
+      if (tasa === undefined) continue;
+      grupo.consumo.set(insumo.id, (grupo.consumo.get(insumo.id) ?? 0) + l.kg * factor * tasa);
+    }
+  }
+  const porId = new Map(entrada.insumos.map((i) => [i.id, i]));
+  return [...grupos.values()]
+    .map(({ consumo, ...g }) => ({
+      ...g,
+      insumos: [...consumo.entries()]
+        .map(([insumoId, estimado]) => ({ insumoId, nombre: porId.get(insumoId)!.nombre, unidad: porId.get(insumoId)!.unidadMedida, estimado }))
+        .sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
+    }))
+    .sort((a, b) => b.kgEquivalentes - a.kgEquivalentes || a.nombre.localeCompare(b.nombre, "es"));
+}
+
+/**
  * Consumo estimado de una comanda por insumo:
- *   estimado = Σ kg × tasa(servicio, insumo)
+ *   estimado = Σ kg × factor(prenda) × tasa(servicio, insumo)
  *   rango    = estimado × (1 ± desviación relativa del insumo)
  *   reserva  = estimado × (1 + margen de seguridad)
  * Las tasas deben venir en unidad del insumo por kg (ver tasasPorInsumo).
@@ -82,6 +155,8 @@ export function estimarComanda(entrada: {
     /** Servicios con kg en la comanda que no tienen ninguna tasa definida. */
     serviciosSinTasa: Object.keys(kg).filter((s) => !conTasa.has(s)),
     alerta: estimaciones.some((e) => e.nivel === "insuficiente"),
+    /** Consumo atribuido a cada tipo de prenda de la comanda (IA01). */
+    porPrenda: desglosarPorPrenda(entrada),
   };
 }
 
