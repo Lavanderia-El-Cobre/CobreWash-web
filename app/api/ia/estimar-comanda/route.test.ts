@@ -76,3 +76,38 @@ it.each([
   expect((await POST(pedir(cuerpo))).status).toBe(400);
   expect(m.query).not.toHaveBeenCalled();
 });
+
+const TOALLA = "30000000-0000-4000-8000-000000000001";
+const SABANA = "30000000-0000-4000-8000-000000000002";
+
+it("con prendas pondera por su factor y devuelve el desglose (IA01)", async () => {
+  m.query.mockImplementation(async (op: string) => ({
+    data: op === "GetModeloComandaIa" ? modelo
+      : op === "GetMiPerfil" ? { usuario: { rol: { nombre: rol } } }
+      : op === "GetFactoresPrendaIa" ? { tipoPrendas: [{ id: TOALLA, nombre: "TOALLA", factorConsumo: 1.5 }, { id: SABANA, nombre: "SABANA", factorConsumo: 1 }] }
+      : {},
+  }));
+  const r = await POST(pedir({
+    tipoServicioId: LAVADO, pesoKg: 10,
+    prendas: [{ tipoPrendaId: TOALLA, pesoKg: 6 }, { tipoPrendaId: SABANA, pesoKg: 4 }],
+  }));
+  expect(r.status).toBe(200);
+  const cuerpo = await r.json();
+  // 6 kg × 1,5 + 4 kg = 13 kg equivalentes × 20 ml/kg = 0,26 L.
+  expect(cuerpo.porPrenda).toEqual([
+    { tipoPrendaId: TOALLA, nombre: "TOALLA", pesoKg: 6, factor: 1.5, insumos: [{ insumoId: CLORO.replaceAll("-", ""), nombre: "Cloro", unidad: "L", estimado: expect.closeTo(0.18) }] },
+    { tipoPrendaId: SABANA, nombre: "SABANA", pesoKg: 4, factor: 1, insumos: [{ insumoId: CLORO.replaceAll("-", ""), nombre: "Cloro", unidad: "L", estimado: expect.closeTo(0.08) }] },
+  ]);
+  expect(cuerpo.insumos[0].minimo).toBeLessThan(0.26);
+  expect(cuerpo.insumos[0].maximo).toBeGreaterThan(0.26);
+});
+
+it.each([
+  [[]],
+  [[{ tipoPrendaId: "x", pesoKg: 10 }]],
+  [[{ tipoPrendaId: TOALLA, pesoKg: 0 }]],
+  [[{ tipoPrendaId: TOALLA, pesoKg: 4 }]],
+])("rechaza prendas inválidas o que no suman el peso total: %j", async (prendas) => {
+  expect((await POST(pedir({ tipoServicioId: LAVADO, pesoKg: 10, prendas }))).status).toBe(400);
+  expect(m.query).not.toHaveBeenCalled();
+});

@@ -167,6 +167,7 @@ query GetDatosEntrenamientoIa @auth(level: NO_ACCESS) {
   movimientoInventarios(where: { tipoMovimiento: { eq: ENTRADA } }, limit: 50000) { insumoId fecha cantidad origen tipoMovimiento clase motivo }
   comandaDetalles(where: { pesoKg: { gt: 0 }, comanda: { estado: { ne: ANULADA } } }, limit: 100000) {
     tipoServicioId pesoKg
+    tipoPrenda { id nombre factorConsumo }
     comanda { fechaRecepcion }
   }
   produccionSimuladas(limit: 100000) { tipoServicioId fecha kg }
@@ -212,4 +213,39 @@ query GetModeloComandaIa @auth(level: USER) {
   tasaConsumos(limit: 5000) { tipoServicioId insumoId tasaInicial tasaActual unidad }
   insumos(where: { activo: { eq: true } }, orderBy: [{ nombre: ASC }], limit: 1000) { id nombre unidadMedida stockActual }
   modeloVigente: modeloIas(where: { activo: { eq: true } }, orderBy: [{ fechaEntrenamiento: DESC }, { id: DESC }], limit: 1) { desviacionRelativa tasasJson }
+}
+
+# ---------- Desagregación por tipo de prenda (IA01) ----------
+# Consulta aparte (no se agrega a GetModeloComandaIa) para no cambiar la forma
+# de respuesta que ya consumen clientes desplegados, como la app móvil.
+query GetFactoresPrendaIa @auth(level: USER) {
+  yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
+    activo @check(expr: "this == true", message: "La cuenta está inactiva")
+    rol { nombre @check(expr: "this in ['admin', 'recepcionista']", message: "No autorizado") }
+  }
+  tipoPrendas(where: { activo: { eq: true } }, orderBy: [{ nombre: ASC }], limit: 1000) { id nombre factorConsumo }
+}
+
+# Factores editables y kg reales procesados por prenda y servicio desde $desde,
+# para el desglose del consumo por tipo de prenda en el panel IA.
+query GetConsumoPrendasIa($desde: Timestamp!) @auth(level: USER) {
+  yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
+    activo @check(expr: "this == true", message: "La cuenta está inactiva")
+    rol { nombre @check(expr: "this == 'admin'", message: "Acceso reservado a administración") }
+  }
+  tipoPrendas(where: { activo: { eq: true } }, orderBy: [{ nombre: ASC }], limit: 1000) { id nombre factorConsumo }
+  comandaDetalles(where: { pesoKg: { gt: 0 }, comanda: { estado: { ne: ANULADA }, fechaRecepcion: { ge: $desde } } }, limit: 20000) {
+    tipoPrendaId tipoServicioId pesoKg
+  }
+}
+
+mutation GuardarFactorPrenda($tipoPrendaId: UUID!, $factorConsumo: Float!) @auth(level: USER) @transaction {
+  query @redact @check(expr: "vars.factorConsumo >= 0.1 && vars.factorConsumo <= 5", message: "El factor de prenda debe estar entre 0,1 y 5") {
+    usuario(id_expr: "auth.uid") @check(expr: "this != null", message: "Perfil no encontrado") {
+      activo @check(expr: "this == true", message: "La cuenta está inactiva")
+      rol { nombre @check(expr: "this == 'admin'", message: "Solo administradores pueden editar factores de prenda") }
+    }
+  }
+  tipoPrenda_update(id: $tipoPrendaId, data: { factorConsumo: $factorConsumo })
+    @check(expr: "this != null", message: "La prenda ya no existe")
 }

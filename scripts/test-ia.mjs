@@ -246,4 +246,25 @@ await prueba('la comanda guarda los kg por línea y la recepción puede leer el 
   await crear([{ tipoPrendaId, tipoServicioId, cantidad, precioUnitario, subtotal }]);
 });
 
+await prueba('IA01: el factor por prenda lo edita solo administración y llega al entrenamiento', async () => {
+  const prenda = '00000000-0000-4000-8000-000000000011';
+  for (const uid of [null, 'sin-perfil', 'test-inactivo', 'test-operario', 'test-recepcion', 'test-cliente']) {
+    await assert.rejects(ejecutar(ia, 'GuardarFactorPrenda', { tipoPrendaId: prenda, factorConsumo: 1.3 }, uid));
+    await assert.rejects(ejecutar(ia, 'GetConsumoPrendasIa', { desde: '2000-01-01T00:00:00Z' }, uid));
+  }
+  for (const uid of [null, 'sin-perfil', 'test-inactivo', 'test-operario', 'test-cliente']) await assert.rejects(ejecutar(ia, 'GetFactoresPrendaIa', {}, uid));
+  for (const malo of [0, 0.05, 5.5]) await assert.rejects(ejecutar(ia, 'GuardarFactorPrenda', { tipoPrendaId: prenda, factorConsumo: malo }, 'test-admin'), /entre 0,1 y 5/);
+  await assert.rejects(ejecutar(ia, 'GuardarFactorPrenda', { tipoPrendaId: randomUUID(), factorConsumo: 1.2 }, 'test-admin'), /ya no existe/);
+  const antes = (await ejecutar(ia, 'GetFactoresPrendaIa', {}, 'test-recepcion')).tipoPrendas.find(p => uuid(p.id) === uuid(prenda));
+  assert.equal(antes.factorConsumo, 1);
+  await ejecutar(ia, 'GuardarFactorPrenda', { tipoPrendaId: prenda, factorConsumo: 1.3 }, 'test-admin');
+  assert.equal((await ejecutar(ia, 'GetFactoresPrendaIa', {}, 'test-recepcion')).tipoPrendas.find(p => uuid(p.id) === uuid(prenda)).factorConsumo, 1.3);
+  const consumo = await ejecutar(ia, 'GetConsumoPrendasIa', { desde: '2000-01-01T00:00:00Z' }, 'test-admin');
+  assert(consumo.comandaDetalles.some(d => uuid(d.tipoPrendaId) === uuid(prenda) && d.pesoKg > 0));
+  const entrenamiento = await ejecutar(ia, 'GetDatosEntrenamientoIa', {});
+  assert(entrenamiento.comandaDetalles.length > 0);
+  assert(entrenamiento.comandaDetalles.every(d => d.tipoPrenda && typeof d.tipoPrenda.factorConsumo === 'number'));
+  assert(entrenamiento.comandaDetalles.some(d => d.tipoPrenda.factorConsumo === 1.3));
+});
+
 console.log(`${comprobaciones} escenarios del módulo IA aprobados.`);

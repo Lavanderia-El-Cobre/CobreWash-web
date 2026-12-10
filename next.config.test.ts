@@ -17,3 +17,11 @@ describe("Content-Security-Policy", () => {
     expect(fuentes).not.toContain("*");
   });
 });
+
+describe("alias de Turbopack", () => {
+  it("resuelve el SDK de S3 opcional de unzipper a un sustituto local", async () => {
+    expect(nextConfig.turbopack?.resolveAlias?.["@aws-sdk/client-s3"]).toBe("./lib/sin-aws-s3.ts");
+    const { GetObjectCommand } = await import("./lib/sin-aws-s3");
+    expect(() => new GetObjectCommand()).toThrow(/no está disponible/);
+  });
+});

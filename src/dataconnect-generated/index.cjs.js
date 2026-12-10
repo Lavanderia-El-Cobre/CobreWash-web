@@ -605,6 +605,50 @@ exports.getModeloComandaIa = function getModeloComandaIa(dcOrOptions, options) {
 }
 ;
 
+const getFactoresPrendaIaRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'GetFactoresPrendaIa');
+}
+getFactoresPrendaIaRef.operationName = 'GetFactoresPrendaIa';
+exports.getFactoresPrendaIaRef = getFactoresPrendaIaRef;
+
+exports.getFactoresPrendaIa = function getFactoresPrendaIa(dcOrOptions, options) {
+
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(getFactoresPrendaIaRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const getConsumoPrendasIaRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'GetConsumoPrendasIa', inputVars);
+}
+getConsumoPrendasIaRef.operationName = 'GetConsumoPrendasIa';
+exports.getConsumoPrendasIaRef = getConsumoPrendasIaRef;
+
+exports.getConsumoPrendasIa = function getConsumoPrendasIa(dcOrVars, varsOrOptions, options) {
+
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrVars, varsOrOptions, options, true, true);
+  return executeQuery(getConsumoPrendasIaRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const guardarFactorPrendaRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'GuardarFactorPrenda', inputVars);
+}
+guardarFactorPrendaRef.operationName = 'GuardarFactorPrenda';
+exports.guardarFactorPrendaRef = guardarFactorPrendaRef;
+
+exports.guardarFactorPrenda = function guardarFactorPrenda(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(guardarFactorPrendaRef(dcInstance, inputVars));
+}
+;
+
 const registrarConteoInventarioRef = (dcOrVars, vars) => {
   const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();

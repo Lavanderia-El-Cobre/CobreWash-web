@@ -24,7 +24,7 @@ import { useRoleGuard } from "@/components/intranet/useRoleGuard";
 import { useUsuarioActualContext } from "@/components/intranet/AuthGuard";
 import ComandaDetalle from "@/components/intranet/ComandaDetalle";
 import ConsumoEstimado from "@/components/intranet/ia/ConsumoEstimado";
-import { leerPesoKg, repartirPeso, type ModeloComanda } from "@/lib/ia/comanda";
+import { leerPesoKg, repartirPeso, type ModeloComanda, type PesoPrenda } from "@/lib/ia/comanda";
 import GlassSelect from "@/components/ui/GlassSelect";
 import EncabezadoSeccion, { BOTON_ENCABEZADO } from "@/components/intranet/EncabezadoSeccion";
 import ModalIntranet, { BOTON_MODAL_EXITO, BOTON_MODAL_PELIGRO, BOTON_MODAL_PRIMARIO, BOTON_MODAL_SECUNDARIO } from "@/components/intranet/ModalIntranet";
@@ -54,6 +54,7 @@ import {
   getCatalogosComanda,
   getComandaDetalle,
   getModeloComandaIa,
+  getFactoresPrendaIa,
   anularComanda,
   entregarComanda,
   crearTipoPrenda,
@@ -100,6 +101,39 @@ const PRENDAS_HOTEL = [
 
 const normalizarCatalogo = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("es-CL");
+
+/**
+ * Reparte el peso escrito en el formulario entre las prendas de la comanda
+ * (proporcional a la cantidad, igual que al guardar) para que la estimación de
+ * insumos pondere cada kg según su tipo de prenda (IA01).
+ */
+function pesosPorPrenda(
+  lineas: { tipoPrenda: string; cantidad: number }[],
+  pesoTexto: string,
+  catalogo: { id: string; nombre: string }[],
+): PesoPrenda[] | undefined {
+  const kg = leerPesoKg(pesoTexto);
+  const conPrenda = lineas.filter((l) => l.tipoPrenda.trim());
+  if (kg === null || !conPrenda.length) return undefined;
+  const ids = new Map(catalogo.map((p) => [normalizarCatalogo(p.nombre), p.id]));
+  const pesos = repartirPeso(kg, conPrenda.map((l) => l.cantidad));
+  return conPrenda.map((l, i) => ({ prendaId: ids.get(normalizarCatalogo(l.tipoPrenda)) ?? null, nombre: l.tipoPrenda.trim(), kg: pesos[i] }));
+}
+
+/**
+ * Indica si el catálogo en memoria ya contiene todas las prendas y servicios
+ * que usa la comanda. Si falta alguno, el guardado relee el catálogo antes de
+ * crearlo; en caso contrario se evita esa consulta (NFR02).
+ */
+function catalogoCubre(
+  catalogo: Pick<GetCatalogosComandaData, "tipoPrendas" | "tipoServicios"> | null,
+  requeridos: { tipo: "prenda" | "servicio"; clave: string }[],
+) {
+  if (!catalogo) return false;
+  const prendas = new Set(catalogo.tipoPrendas.map((p) => normalizarCatalogo(p.nombre)));
+  const servicios = new Set(catalogo.tipoServicios.map((s) => normalizarCatalogo(s.nombre)));
+  return requeridos.every((r) => (r.tipo === "prenda" ? prendas : servicios).has(r.clave));
+}
 
 
 
@@ -227,7 +261,15 @@ export default function ComandasPage() {
   const cargarModeloIa = useCallback(async () => {
     setErrorModeloIa(false);
     try {
-      setModeloIa((await getModeloComandaIa(dataConnect, { fetchPolicy: "SERVER_ONLY" })).data);
+      // IA01: los factores por prenda son opcionales; si fallan se estima como prenda promedio.
+      const [modelo, factores] = await Promise.all([
+        getModeloComandaIa(dataConnect, { fetchPolicy: "SERVER_ONLY" }),
+        getFactoresPrendaIa(dataConnect, { fetchPolicy: "SERVER_ONLY" }).catch((error) => {
+          registrarError("No se pudieron cargar los factores por prenda", error);
+          return null;
+        }),
+      ]);
+      setModeloIa({ ...modelo.data, tipoPrendas: factores?.data.tipoPrendas ?? null });
     } catch (error) {
       registrarError("No se pudo cargar la estimación de insumos", error);
       setErrorModeloIa(true);
@@ -500,18 +542,20 @@ export default function ComandasPage() {
     // La confirmación se lee por UUID, independientemente de filtros y página.
     // Un fallo de esta lectura no convierte un INSERT confirmado en fallido.
     let avisoCuenta = "";
+    // NFR02: la escritura termina cuando la transacción confirma. La lista y el
+    // comprobante se cargan en paralelo y en segundo plano, sin retener el
+    // formulario ni sumar sus tiempos al guardado.
     const mostrarCreada = async (id: string) => {
       envioPendiente.current = null;
       setForm(null);
       setNotice(avisoCuenta ? `Comanda creada correctamente. ${avisoCuenta}` : "Comanda creada correctamente.");
-      await refetch(true);
-      try {
-        const resultado = await getComandaDetalle(dataConnect, { id }, { fetchPolicy: "SERVER_ONLY" });
-        if (!resultado.data.comanda) throw new Error("Comanda no encontrada");
-        setDetalle(presentarComanda(resultado.data.comanda));
-      } catch {
-        setNotice("Comanda creada. No se pudo cargar su comprobante; vuelve a abrirla desde Comandas.");
-      }
+      void refetch(true);
+      void getComandaDetalle(dataConnect, { id }, { fetchPolicy: "SERVER_ONLY" })
+        .then((resultado) => {
+          if (!resultado.data.comanda) throw new Error("Comanda no encontrada");
+          setDetalle(presentarComanda(resultado.data.comanda));
+        })
+        .catch(() => setNotice("Comanda creada. No se pudo cargar su comprobante; vuelve a abrirla desde Comandas."));
     };
     try {
       if (form?.mode === "crear" && envioPendiente.current) {
@@ -522,11 +566,20 @@ export default function ComandasPage() {
         }
         envioPendiente.current = null;
       }
-      // El formulario puede conservar un catálogo anterior en memoria después
-      // de un intento parcial. Forzar lectura de red evita recrear nombres que
-      // ya existen y chocan con sus índices únicos.
-      const catalogosActuales = (await getCatalogosComanda(dataConnect, { fetchPolicy: "SERVER_ONLY" })).data;
-      setCatData(catalogosActuales);
+      // NFR02: el catálogo en memoria (refrescado cada 10 s) resuelve el caso
+      // común sin ida y vuelta a la base. Solo si falta una prenda o servicio se
+      // relee del servidor antes de crearla, para no chocar con sus índices
+      // únicos cuando otra persona la creó hace poco.
+      const nombresRequeridos = detalleLimpio.flatMap((d) => [
+        { tipo: "prenda" as const, clave: normalizarCatalogo(d.tipoPrenda) },
+        { tipo: "servicio" as const, clave: normalizarCatalogo((formData.servicio || d.servicio)?.trim() || "Lavado") },
+      ]);
+      let catalogosActuales = catData;
+      if (!catalogoCubre(catalogosActuales, nombresRequeridos)) {
+        catalogosActuales = (await getCatalogosComanda(dataConnect, { fetchPolicy: "SERVER_ONLY" })).data;
+        setCatData(catalogosActuales);
+      }
+      if (!catalogosActuales) throw new Error("Catálogo de comandas no disponible.");
       const tiposPrendaResueltos = new Map(
         catalogosActuales.tipoPrendas.map((tipo) => [normalizarCatalogo(tipo.nombre), tipo.id]),
       );
@@ -638,8 +691,8 @@ export default function ComandasPage() {
             }),
           });
         }
-        
-        await refetch(true);
+        // NFR02: la lista se refresca en segundo plano; fetchData captura sus errores.
+        void refetch(true);
       setNotice("Comanda actualizada correctamente.");
       setForm(null);
     } catch (err) {
@@ -669,7 +722,7 @@ export default function ComandasPage() {
         id: anular.dbId,
         motivoAnulacion: motivo.trim() || "Anulación sin motivo"
       });
-      await refetch(true);
+      void refetch(true);
       setNotice(`Comanda ${anular.id} anulada correctamente.`);
       setAnular(null);
       setMotivo("");
@@ -688,7 +741,7 @@ export default function ComandasPage() {
     setEntregarLoading(true);
     try {
       await entregarComanda(dataConnect, { id: entregar.dbId });
-      await refetch(true);
+      void refetch(true);
       setNotice(`Comanda ${entregar.id} entregada correctamente. Se registró la fecha y el historial.`);
       setEntregar(null);
     } catch (error) {
@@ -1242,6 +1295,7 @@ export default function ComandasPage() {
                   servicioNombre={formData.servicio}
                   pesoTexto={formData.pesoKg}
                   verStock={esAdmin}
+                  prendas={pesosPorPrenda(formData.detalle, formData.pesoKg, catData?.tipoPrendas ?? [])}
                 />
 
                 <div className="space-y-1.5">

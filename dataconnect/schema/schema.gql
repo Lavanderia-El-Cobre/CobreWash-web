@@ -140,6 +140,11 @@ type TipoPrenda @table(name: "tipo_prenda") {
   nombre: String! @unique @col(dataType: "varchar(60)")
   descripcion: String @col(dataType: "varchar(200)")
   activo: Boolean! @default(value: true)
+  # Módulo IA (IA01): consumo relativo de insumos por kg de esta prenda frente
+  # a una prenda promedio (1 = promedio; 1,3 = gasta 30 % más por kg, p. ej.
+  # toallas). El modelo trabaja con kg equivalentes = kg × factor, lo que
+  # permite estimar y desglosar el consumo por tipo de prenda.
+  factorConsumo: Float! @col(dataType: "numeric(6,3)") @default(value: 1)
 }
 
 # Las 5 etapas del flujo: recepción, lavado, secado, planchado, entrega.

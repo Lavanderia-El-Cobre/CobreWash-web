@@ -94,6 +94,20 @@ console.log(
 assert.equal(tiemposCreacion.length, TOTAL_COMANDAS);
 assert.ok(sCreacion.p95 < 2000, `p95 creación superó 2000 ms: ${sCreacion.p95.toFixed(1)} ms`);
 
+// La verificación de número disponible debe seguir rechazando duplicados aunque
+// cambie la capitalización, también con la tabla cargada.
+for (const repetido of ["ELCOBRE-A001", "elcobre-a001"]) {
+  await assert.rejects(
+    execute(mutation, "CrearComandaConFlujo", {
+      id: randomUUID(), numeroComanda: repetido, clienteId,
+      detalles: [{ tipoPrendaId, tipoServicioId, cantidad: 1, precioUnitario: 1500, subtotal: 1500 }],
+    }, "test-recepcion"),
+    /ya existe/,
+    `Se aceptó el número duplicado ${repetido}`,
+  );
+}
+console.log("OK número de comanda duplicado rechazado (mayúsculas y minúsculas) con 500 comandas cargadas");
+
 const ahora = new Date();
 const desde = new Date(ahora.getTime() - 24 * 3600 * 1000).toISOString();
 const hasta = new Date(ahora.getTime() + 24 * 3600 * 1000).toISOString();
