@@ -13,6 +13,8 @@ export interface CrearComandaConFlujoVariables {
   observaciones?: string | null;
   modalidadCobro?: UnidadCobro;
   precioKg?: number | null;
+  /** Compromiso de entrega opcional (ISO). */
+  fechaEntregaEstimada?: string | null;
   detalles: {
     tipoPrendaId: string;
     tipoServicioId: string;
@@ -44,6 +46,17 @@ export async function editarComandaConDetalles(variables: EditarComandaConDetall
   const dc = getDataConnect(app, { ...connectorConfig, connector: "produccion" });
   await executeMutation(mutationRef<{ comanda_update: { id: string } }, EditarComandaConDetallesVariables>(
     dc, "EditarComandaConDetalles", variables,
+  ));
+}
+
+/**
+ * Fija, cambia o quita (`null`) la entrega estimada de una comanda activa con
+ * la mutación `FijarEntregaEstimadaComanda` del conector `produccion`.
+ */
+export async function fijarEntregaEstimada(id: string, fechaEntregaEstimada: string | null) {
+  const dc = getDataConnect(app, { ...connectorConfig, connector: "produccion" });
+  await executeMutation(mutationRef<{ comanda_update: { id: string } }, { id: string; fechaEntregaEstimada: string | null }>(
+    dc, "FijarEntregaEstimadaComanda", { id, fechaEntregaEstimada },
   ));
 }
 

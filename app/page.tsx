@@ -6,6 +6,8 @@ import Machinery from "@/components/landing/Machinery";
 import Reception from "@/components/landing/Reception";
 import ContactForm from "@/components/landing/ContactForm";
 import Footer from "@/components/layout/Footer";
+import BarraProgreso from "@/components/landing/movimiento/BarraProgreso";
+import Marquesina from "@/components/landing/movimiento/Marquesina";
 
 /**
  * Página de inicio pública de Lavandería El Cobre.
@@ -15,10 +17,12 @@ import Footer from "@/components/layout/Footer";
 export default function Home() {
   return (
     <>
+      <BarraProgreso />
       <Navbar />
       <main className="flex-1 flex flex-col">
         <Hero />
         <About />
+        <Marquesina />
         <Services />
         <Machinery />
         <Reception />

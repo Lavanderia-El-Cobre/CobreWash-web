@@ -135,10 +135,11 @@ export default function GlassSelect({
         {open && (
           <motion.ul
             role="listbox"
-            initial={{ opacity: 0, y: haciaArriba ? 6 : -6, scale: 0.98 }}
+            // Sale del disparador (origen arriba/abajo) y se cierra más rápido de lo que abre.
+            initial={{ opacity: 0, y: haciaArriba ? 4 : -4, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: haciaArriba ? 6 : -6, scale: 0.98 }}
-            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+            exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.1 } }}
+            transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
             className={`absolute z-[70] w-full ${haciaArriba ? "bottom-full mb-2 origin-bottom" : "mt-2 origin-top"} max-h-[min(14rem,45dvh)] overflow-y-auto overscroll-contain rounded-2xl border border-white/60 dark:border-white/10 bg-white/95 dark:bg-stone-900/95 backdrop-blur-xl p-1.5 shadow-premium`}
             // Prefijo explícito para asegurar el desenfoque de fondo en Safari/iOS.
             style={{ WebkitBackdropFilter: "blur(20px)" }}

@@ -1,11 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import { Building2, Shirt, Truck, Check } from "lucide-react";
+import { ArrowRight, Building2, Shirt, Truck, Check } from "lucide-react";
 import { motion } from "framer-motion";
+import TituloSeccion from "./movimiento/TituloSeccion";
+import TarjetaInclinada from "./movimiento/TarjetaInclinada";
+import { RevelarGrupo, RevelarItem } from "./movimiento/Revelar";
 
 /**
  * Catálogo de líneas de servicio (`#servicios`) de la landing: industrial, doméstico y logística.
+ * Las tarjetas entran en ola con desenfoque, se inclinan en 3D siguiendo al cursor
+ * y la foto recibe un barrido de cobre al pasar por encima.
  */
 export default function Services() {
   const services = [
@@ -50,112 +55,94 @@ export default function Services() {
     },
   ];
 
-  const containerVariants = {
-    hidden: {},
-    visible: {
-      transition: {
-        staggerChildren: 0.15,
-      },
-    },
-  };
-
-  const cardVariants = {
-    hidden: { opacity: 0, y: 30 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: {
-        type: "spring" as const,
-        stiffness: 80,
-        damping: 15,
-      },
-    },
-  };
-
   return (
-    <section id="servicios" className="py-20 bg-stone-50/50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
-          <h2 className="text-xs uppercase tracking-widest text-brand-650 font-bold">Nuestra Especialidad</h2>
-          <h3 className="text-3xl sm:text-4xl font-extrabold text-stone-900">
-            Servicios Diseñados para <span className="text-brand-600">Cada Necesidad</span>
-          </h3>
-          <div className="h-1 w-20 bg-brand-500 mx-auto rounded-full mt-2" />
-          <p className="text-stone-600 text-base sm:text-lg">
-            Ofrecemos soluciones textiles eficientes y confiables, tanto para particulares como para empresas e instituciones.
-          </p>
-        </div>
+    <section id="servicios" className="relative overflow-hidden bg-stone-50/50 py-20 sm:py-24">
+      <div aria-hidden className="pointer-events-none absolute left-1/2 top-24 h-[28rem] w-[56rem] -translate-x-1/2 rounded-full bg-gradient-to-r from-brand-100/50 via-amber-50/40 to-copper-100/40 blur-3xl" />
+      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <TituloSeccion
+          className="mb-16"
+          antetitulo="Nuestra Especialidad"
+          titulo="Servicios Diseñados para"
+          resaltado="Cada Necesidad"
+          descripcion="Ofrecemos soluciones textiles eficientes y confiables, tanto para particulares como para empresas e instituciones."
+        />
 
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-100px" }}
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
-        >
-          {services.map((service) => {
+        <RevelarGrupo className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+          {services.map((service, index) => {
             const IconComponent = service.icon;
             return (
-              <motion.div
-                key={service.id}
-                variants={cardVariants}
-                className="glass-card bg-white/55 backdrop-blur-lg rounded-2xl overflow-hidden shadow-premium shadow-premium-hover flex flex-col h-full"
-              >
-                <div className="relative h-60 w-full overflow-hidden">
-                  <div className="absolute top-4 left-4 z-10">
-                    <span className="bg-brand-500 text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-md">
-                      {service.badge}
-                    </span>
-                  </div>
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent z-10" />
-                  <Image
-                    src={service.image}
-                    alt={service.title}
-                    fill
-                    sizes="(max-w-768px) 100vw, (max-w-1200px) 50vw, 33vw"
-                    className="object-cover transition-transform duration-500 hover:scale-105"
-                  />
-                </div>
-
-                <div className="p-6 sm:p-8 flex flex-col flex-1 justify-between">
-                  <div>
-                    <div className="flex items-center gap-4 mb-4">
-                      <div className="p-3 bg-brand-50 text-brand-650 rounded-xl">
-                        <IconComponent className="w-6 h-6" />
+              <RevelarItem key={service.id} indice={index} paso={0.14} efecto="desenfoque" className="h-full">
+                <TarjetaInclinada className="group h-full rounded-2xl">
+                  <article className="glass-card flex h-full flex-col overflow-hidden rounded-2xl bg-white/70 shadow-premium transition-shadow duration-300 group-hover:shadow-[0_30px_60px_-20px_rgba(219,84,26,0.28)]">
+                    <div className="relative h-60 w-full overflow-hidden">
+                      <div className="absolute left-4 top-4 z-10">
+                        <span className="rounded-full bg-brand-500 px-3 py-1.5 text-xs font-bold text-white shadow-md">
+                          {service.badge}
+                        </span>
                       </div>
-                      <h4 className="text-xl font-bold text-stone-900 leading-tight">
-                        {service.title}
-                      </h4>
+                      <span aria-hidden className="absolute right-4 top-3 z-10 font-display text-5xl font-extrabold text-white/80 drop-shadow-sm">
+                        0{index + 1}
+                      </span>
+                      <div className="absolute inset-0 z-10 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+                      {/* Barrido de cobre que cruza la foto al pasar el cursor. */}
+                      <div aria-hidden className="absolute inset-0 z-10 -translate-x-full bg-gradient-to-r from-transparent via-brand-300/30 to-transparent transition-transform duration-700 ease-[var(--ease-out)] group-hover:translate-x-full" />
+                      <Image
+                        src={service.image}
+                        alt={service.title}
+                        fill
+                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                        className="object-cover transition-transform duration-700 ease-[var(--ease-out)] group-hover:scale-[1.07]"
+                      />
                     </div>
 
-                    <p className="text-stone-600 text-sm sm:text-base mb-6 leading-relaxed">
-                      {service.description}
-                    </p>
+                    <div className="flex flex-1 flex-col justify-between p-6 sm:p-8">
+                      <div>
+                        <div className="mb-4 flex items-center gap-4">
+                          <div className="rounded-xl bg-brand-50 p-3 text-brand-650 transition-[transform,background-color,color] duration-300 ease-[var(--ease-spring)] group-hover:-rotate-6 group-hover:scale-110 group-hover:bg-brand-500 group-hover:text-white">
+                            <IconComponent className="h-6 w-6" />
+                          </div>
+                          <h3 className="text-xl font-bold leading-tight text-stone-900">
+                            {service.title}
+                          </h3>
+                        </div>
 
-                    <ul className="space-y-2.5 mb-8">
-                      {service.features.map((feature, fIndex) => (
-                        <li key={fIndex} className="flex items-start gap-2.5 text-stone-750 text-sm">
-                          <Check className="w-4 h-4 text-brand-500 shrink-0 mt-0.5" />
-                          <span>{feature}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                        <p className="mb-6 text-sm leading-relaxed text-stone-600 sm:text-base">
+                          {service.description}
+                        </p>
 
-                  <div className="pt-4 border-t border-stone-100">
-                    <a
-                      href="#contacto"
-                      className="inline-flex items-center gap-2 text-brand-650 hover:text-brand-700 font-bold text-sm transition-colors group"
-                    >
-                      <span>Cotizar este servicio</span>
-                      <span className="transform group-hover:translate-x-1 transition-transform duration-250">→</span>
-                    </a>
-                  </div>
-                </div>
-              </motion.div>
+                        <ul className="mb-8 space-y-2.5">
+                          {service.features.map((feature, fIndex) => (
+                            <motion.li
+                              key={fIndex}
+                              initial={{ opacity: 0, x: -10 }}
+                              whileInView={{ opacity: 1, x: 0 }}
+                              viewport={{ once: true }}
+                              transition={{ duration: 0.5, delay: 0.45 + index * 0.12 + fIndex * 0.08, ease: [0.16, 1, 0.3, 1] }}
+                              className="flex items-start gap-2.5 text-sm text-stone-750"
+                            >
+                              <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" />
+                              <span>{feature}</span>
+                            </motion.li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="border-t border-stone-100 pt-4">
+                        <a
+                          href="#contacto"
+                          className="press group/enlace inline-flex items-center gap-2 text-sm font-bold text-brand-650 transition-colors hover:text-brand-700"
+                        >
+                          <span className="subrayado-animado">Cotizar este servicio</span>
+                          <ArrowRight className="h-4 w-4 transition-transform duration-300 ease-[var(--ease-out)] group-hover/enlace:translate-x-1.5" />
+                        </a>
+                      </div>
+                    </div>
+                  </article>
+                </TarjetaInclinada>
+              </RevelarItem>
             );
           })}
-        </motion.div>
+        </RevelarGrupo>
       </div>
     </section>
   );

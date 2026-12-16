@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { registrarError } from "@/lib/registro-seguro";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { ListaHueso, ZonaCarga } from "@/components/intranet/Skeleton";
 import EncabezadoSeccion from "@/components/intranet/EncabezadoSeccion";
 import GlassSelect from "@/components/ui/GlassSelect";
 import HojaModal, { BOTON_PRIMARIO, BOTON_SECUNDARIO, INPUT_REPARTO, LABEL_REPARTO } from "@/components/intranet/reparto/HojaModal";
@@ -179,7 +180,7 @@ export default function EntregasPage() {
       </nav>
 
       {cargando && comandas.length === 0 && misEntregas.length === 0 ? (
-        <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-brand-500" /></div>
+        <ZonaCarga etiqueta="Cargando entregas…"><ListaHueso elementos={4} /></ZonaCarga>
       ) : vista === "pendientes" ? (
         <section aria-label="Comandas por entregar" className="space-y-3">
           <label className="relative block">

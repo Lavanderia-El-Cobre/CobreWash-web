@@ -236,7 +236,7 @@ function CargaCsv({ insumos, recargar, avisar, onRegistrado }: { insumos: Insumo
             )}
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" onClick={limpiar} disabled={guardando} className={claseBotonSecundario}>Quitar archivo</button>
-              <button type="button" onClick={importar} disabled={guardando || errores.length > 0 || !vista.filas.length} className="flex items-center justify-center gap-2 rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-bold text-white shadow-premium transition-all hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="button" onClick={importar} disabled={guardando || errores.length > 0 || !vista.filas.length} className="flex items-center justify-center gap-2 rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-bold text-white shadow-premium press hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50">
                 {guardando ? "Importando…" : `Importar ${vista.filas.length} filas`}
               </button>
             </div>

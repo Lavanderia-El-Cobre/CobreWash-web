@@ -4,7 +4,10 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Image from "next/image";
 import { signOut } from "firebase/auth";
 import { Menu, X, LogIn, Package, CheckCircle2, Lock, Mail, User, IdCard, MapPin, AlertCircle, Search, MailCheck, RefreshCw } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import Zorrito from "@/components/marca/Zorrito";
+import TamborMini from "@/components/landing/movimiento/TamborMini";
+import ExitoEnvio from "@/components/landing/movimiento/ExitoEnvio";
 import { useRouter } from "next/navigation";
 import { auth, dataConnect } from "@/lib/firebase/client";
 import { TipoCliente } from "@/src/dataconnect-generated";
@@ -47,6 +50,33 @@ const tipoClienteOptions = [
  *
  * @param props.paginaInterior - Cuando es `true`, prefija `/` en los anclajes `#seccion` para navegar de vuelta a la landing desde páginas internas (p. ej. legales).
  */
+// Modales de la landing: el panel sale con un resorte corto y se va rápido.
+const FONDO_MODAL = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1, transition: { duration: 0.25 } },
+  exit: { opacity: 0, transition: { duration: 0.18 } },
+};
+const PANEL_MODAL = {
+  initial: { opacity: 0, scale: 0.92, y: 28, rotateX: 8 },
+  animate: { opacity: 1, scale: 1, y: 0, rotateX: 0, transition: { type: "spring" as const, stiffness: 380, damping: 28, mass: 0.8 } },
+  exit: { opacity: 0, scale: 0.96, y: 12, transition: { duration: 0.16, ease: [0.4, 0, 1, 1] as const } },
+};
+const PANEL_MODAL_REDUCIDO = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1, transition: { duration: 0.2 } },
+  exit: { opacity: 0, transition: { duration: 0.15 } },
+};
+const ALERTA_MODAL = {
+  initial: { opacity: 0, height: 0 },
+  animate: { opacity: 1, height: "auto", transition: { height: { duration: 0.2 }, opacity: { duration: 0.15 } } },
+  exit: { opacity: 0, height: 0, transition: { duration: 0.15 } },
+};
+// Cada mensaje nuevo sacude el texto (la alerta en sí no se desmonta).
+const SACUDIDA = {
+  initial: { x: 0 },
+  animate: { x: [0, -6, 6, -3, 3, 0], transition: { duration: 0.4, delay: 0.05 } },
+};
+
 export default function Navbar({ paginaInterior = false }: { paginaInterior?: boolean } = {}) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
@@ -54,6 +84,8 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
 
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isTrackingOpen, setIsTrackingOpen] = useState(false);
+  const reducirMovimiento = useReducedMotion();
+  const panelModal = reducirMovimiento ? PANEL_MODAL_REDUCIDO : PANEL_MODAL;
 
   // El modal de seguimiento solo captura el código y redirige al portal público `/seguimiento`.
   const [trackingCode, setTrackingCode] = useState("");
@@ -181,9 +213,27 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
         setScrolled(false);
       }
     };
-    window.addEventListener("scroll", handleScroll);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  // Sección visible de la landing: mueve el indicador del menú mientras se recorre la página.
+  const [seccionActiva, setSeccionActiva] = useState<string | null>(null);
+  const [enlaceHover, setEnlaceHover] = useState<string | null>(null);
+  useEffect(() => {
+    if (paginaInterior) return;
+    const secciones = ["inicio", "nosotros", "servicios", "maquinaria", "recepcion", "contacto"]
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => !!el);
+    if (!secciones.length) return;
+    const observador = new IntersectionObserver((entradas) => {
+      const visible = entradas.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (visible) setSeccionActiva(`#${visible.target.id}`);
+    }, { rootMargin: "-40% 0px -55% 0px", threshold: [0, 0.25, 0.5, 1] });
+    secciones.forEach((el) => observador.observe(el));
+    return () => observador.disconnect();
+  }, [paginaInterior]);
 
   const entrar = (ruta: string) => {
     setAuthSuccess(true);
@@ -453,7 +503,7 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
   return (
     <>
       <nav
-        className={`fixed top-0 left-0 right-0 z-50 border-b transition-all duration-300 ${
+        className={`fixed top-0 left-0 right-0 z-50 border-b transition-[padding,background-color,border-color,box-shadow] duration-300 ease-[var(--ease-out)] ${
           scrolled 
             ? "glass-nav border-brand-500/12 bg-white/60 backdrop-blur-2xl backdrop-saturate-150 py-3" 
             : "border-transparent bg-transparent py-5"
@@ -464,14 +514,14 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
             <div className="flex-shrink-0 flex items-center">
               <a
                 href={paginaInterior ? "/#inicio" : "#inicio"}
-                className="flex items-center gap-3"
+                className="group flex items-center gap-3"
               >
                 <Image
                   src="/logo.webp"
                   alt="Logo Lavandería El Cobre"
                   width={48}
                   height={48}
-                  className="h-11 w-auto object-contain"
+                  className="h-11 w-auto object-contain transition-transform duration-500 ease-[var(--ease-spring)] group-hover:-rotate-[8deg] group-hover:scale-105"
                   priority
                 />
                 <span className="text-lg sm:text-xl font-extrabold tracking-tight text-stone-900 font-display flex flex-col sm:flex-row sm:gap-1.5 leading-none">
@@ -482,25 +532,45 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
             </div>
 
             <div className="hidden xl:flex items-center gap-8">
-              <div className="flex items-baseline gap-6">
-                {navLinks.map((link) => (
-                  <a
-                    key={link.name}
-                    href={link.href}
-                    className="whitespace-nowrap text-stone-700 hover:text-brand-650 font-medium transition-colors duration-200 text-sm relative group"
-                  >
-                    {link.name}
-                    <span className="absolute bottom-[-4px] left-0 w-0 h-0.5 bg-brand-500 transition-all duration-300 group-hover:w-full" />
-                  </a>
-                ))}
+              {/* Una píldora sigue al cursor entre enlaces; una línea marca la sección en pantalla. */}
+              <div className="flex items-center gap-1" onPointerLeave={() => setEnlaceHover(null)}>
+                {navLinks.map((link) => {
+                  const ancla = link.href.replace(/^\//, "");
+                  const activo = seccionActiva === ancla;
+                  return (
+                    <a
+                      key={link.name}
+                      href={link.href}
+                      onPointerEnter={() => setEnlaceHover(link.name)}
+                      aria-current={activo ? "location" : undefined}
+                      className={`relative whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition-colors duration-200 ${activo ? "text-brand-700" : "text-stone-700 hover:text-brand-650"}`}
+                    >
+                      {enlaceHover === link.name && (
+                        <motion.span
+                          layoutId="nav-hover"
+                          className="absolute inset-0 -z-10 rounded-full bg-brand-500/10"
+                          transition={{ type: "spring", bounce: 0.2, duration: 0.35 }}
+                        />
+                      )}
+                      {link.name}
+                      {activo && (
+                        <motion.span
+                          layoutId="nav-activo"
+                          className="absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full bg-gradient-to-r from-brand-400 to-copper-600"
+                          transition={{ type: "spring", bounce: 0.25, duration: 0.5 }}
+                        />
+                      )}
+                    </a>
+                  );
+                })}
               </div>
 
               <div className="flex items-center gap-3">
                 <button
                   onClick={openTracking}
-                  className="whitespace-nowrap flex items-center justify-center gap-2 bg-white border border-stone-250 text-stone-700 hover:border-stone-400 hover:text-stone-900 px-4 py-2.5 rounded-xl font-bold text-sm shadow-sm transition-all duration-200 hover:scale-[1.02] cursor-pointer"
+                  className="press group whitespace-nowrap flex items-center justify-center gap-2 bg-white border border-stone-250 text-stone-700 hover:border-stone-400 hover:text-stone-900 px-4 py-2.5 rounded-xl font-bold text-sm shadow-sm transition-[border-color,color,transform] duration-200 cursor-pointer"
                 >
-                  <Package className="w-4 h-4 text-stone-500" />
+                  <Package className="w-4 h-4 text-stone-500 transition-transform duration-300 ease-[var(--ease-spring)] group-hover:-rotate-12 group-hover:scale-110" />
                   <span>Seguimiento</span>
                 </button>
 
@@ -508,7 +578,7 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
                   onClick={() => { void abrirIngreso(); }}
                   disabled={comprobandoSesion}
                   aria-busy={comprobandoSesion}
-                  className="whitespace-nowrap flex items-center justify-center gap-2 bg-gradient-brand text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-premium hover:shadow-lg transition-all duration-200 hover:scale-[1.02] cursor-pointer"
+                  className="press whitespace-nowrap flex items-center justify-center gap-2 bg-gradient-brand text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-premium hover:shadow-[0_12px_28px_-10px_rgba(219,84,26,0.6)] transition-[box-shadow,transform] duration-200 cursor-pointer"
                 >
                   {comprobandoSesion ? <RefreshCw className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
                   <span>Iniciar Sesión</span>
@@ -519,10 +589,22 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
             <div className="xl:hidden">
               <button
                 onClick={() => setIsOpen(!isOpen)}
-                className="inline-flex items-center justify-center p-2 rounded-lg text-stone-750 hover:text-brand-600 focus:outline-none transition-colors"
+                aria-expanded={isOpen}
+                className="press relative inline-grid h-10 w-10 place-items-center rounded-lg text-stone-750 hover:text-brand-600 focus:outline-none transition-colors"
               >
-                <span className="sr-only">Abrir menú</span>
-                {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+                <span className="sr-only">{isOpen ? "Cerrar menú" : "Abrir menú"}</span>
+                <AnimatePresence initial={false} mode="popLayout">
+                  <motion.span
+                    key={isOpen ? "cerrar" : "abrir"}
+                    initial={{ opacity: 0, rotate: isOpen ? -90 : 90, scale: 0.6 }}
+                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                    exit={{ opacity: 0, rotate: isOpen ? 90 : -90, scale: 0.6 }}
+                    transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+                    className="grid place-items-center"
+                  >
+                    {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+                  </motion.span>
+                </AnimatePresence>
               </button>
             </div>
           </div>
@@ -531,27 +613,31 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
         <AnimatePresence>
           {isOpen && (
             <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.3 }}
-              className="xl:hidden w-full max-w-full glass-nav bg-white/60 backdrop-blur-2xl backdrop-saturate-150 border-b border-brand-500/12 overflow-hidden"
+              initial={{ opacity: 0, clipPath: "inset(0% 0% 100% 0%)" }}
+              animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)" }}
+              exit={{ opacity: 0, clipPath: "inset(0% 0% 100% 0%)", transition: { duration: 0.2, ease: [0.23, 1, 0.32, 1] } }}
+              transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}
+              className="xl:hidden absolute inset-x-0 top-full w-full max-w-full glass-nav bg-white/80 backdrop-blur-2xl backdrop-saturate-150 border-b border-brand-500/12 overflow-hidden"
             >
-              <div className="max-w-7xl mx-auto px-4 pt-2 pb-6 space-y-3 sm:px-6">
-                {navLinks.map((link) => (
-                  <a
+              <div className="max-w-7xl mx-auto px-4 pt-2 pb-6 space-y-1 sm:px-6">
+                {navLinks.map((link, i) => (
+                  <motion.a
                     key={link.name}
                     href={link.href}
                     onClick={() => setIsOpen(false)}
-                    className="block px-3 py-2 rounded-md text-base font-semibold text-stone-850 hover:bg-brand-50 hover:text-brand-600 transition-all"
+                    initial={{ opacity: 0, x: -14 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.3, delay: 0.04 + i * 0.03, ease: [0.23, 1, 0.32, 1] }}
+                    className={`press flex items-center justify-between px-3 py-2.5 rounded-xl text-base font-semibold transition-colors ${seccionActiva === link.href.replace(/^\//, "") ? "bg-brand-50 text-brand-700" : "text-stone-850 hover:bg-brand-50 hover:text-brand-600"}`}
                   >
                     {link.name}
-                  </a>
+                    {seccionActiva === link.href.replace(/^\//, "") && <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />}
+                  </motion.a>
                 ))}
                 <div className="pt-4 border-t border-stone-100 grid grid-cols-1 sm:grid-cols-2 gap-3 px-3">
                   <button
                     onClick={openTracking}
-                    className="w-full min-w-0 flex items-center justify-center gap-2 bg-white border border-stone-250 text-stone-700 py-3 px-4 rounded-xl font-bold text-sm shadow-sm"
+                    className="press w-full min-w-0 flex items-center justify-center gap-2 bg-white border border-stone-250 text-stone-700 py-3 px-4 rounded-xl font-bold text-sm shadow-sm"
                   >
                     <Package className="w-4 h-4 shrink-0 text-stone-500" />
                     <span>Seguimiento</span>
@@ -560,7 +646,7 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
                     onClick={() => { void abrirIngreso(); }}
                     disabled={comprobandoSesion}
                     aria-busy={comprobandoSesion}
-                    className="w-full min-w-0 flex items-center justify-center gap-2 bg-gradient-brand text-white py-3 px-4 rounded-xl font-bold text-sm shadow-sm"
+                    className="press w-full min-w-0 flex items-center justify-center gap-2 bg-gradient-brand text-white py-3 px-4 rounded-xl font-bold text-sm shadow-sm"
                   >
                     {comprobandoSesion ? <RefreshCw className="w-4 h-4 shrink-0 animate-spin" /> : <LogIn className="w-4 h-4 shrink-0" />}
                     <span>Iniciar Sesión</span>
@@ -576,43 +662,57 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
         {isTrackingOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              {...FONDO_MODAL}
               onClick={() => setIsTrackingOpen(false)}
               className="absolute inset-0 bg-stone-900/60 backdrop-blur-sm"
             />
             <motion.div
-              initial={{ scale: 0.95, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 20 }}
-              transition={{ type: "spring", duration: 0.4 }}
+              {...panelModal}
+              style={{ transformPerspective: 900 }}
               className="glass-modal bg-white/70 backdrop-blur-2xl backdrop-saturate-150 rounded-3xl p-6 sm:p-8 w-full max-w-md border border-white/60 relative z-10"
             >
               <button
                 onClick={() => setIsTrackingOpen(false)}
-                className="absolute top-4 right-4 p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-all"
+                aria-label="Cerrar"
+                className="press group absolute top-4 right-4 p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100"
               >
                 <X className="w-5 h-5" />
               </button>
 
               <div className="space-y-6">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 bg-brand-50 text-brand-650 rounded-2xl">
-                    <Package className="w-6 h-6" />
-                  </div>
-                  <div>
+                <div className="flex items-center gap-4">
+                  <motion.div
+                    initial={reducirMovimiento ? false : { scale: 0.5, rotate: -90, opacity: 0 }}
+                    animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 15, delay: 0.08 }}
+                    className="w-14 shrink-0"
+                  >
+                    <TamborMini pulso={trackingCode.length} />
+                  </motion.div>
+                  <motion.div
+                    initial={reducirMovimiento ? false : { opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.35, delay: 0.14, ease: [0.23, 1, 0.32, 1] }}
+                  >
                     <h3 className="text-xl font-extrabold text-stone-900">Seguimiento de Pedido</h3>
                     <p className="text-xs text-stone-500">Ingresa tu código para conocer el estado actual</p>
-                  </div>
+                  </motion.div>
                 </div>
 
-                <form onSubmit={handleTrackingSearch} className="space-y-4">
-                  {trackingError && (
-                    <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs font-semibold rounded-xl">
-                      {trackingError}
-                    </div>
-                  )}
+                <motion.form
+                  onSubmit={handleTrackingSearch}
+                  initial={reducirMovimiento ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35, delay: 0.2, ease: [0.23, 1, 0.32, 1] }}
+                  className="space-y-4"
+                >
+                  <AnimatePresence initial={false}>
+                    {trackingError && (
+                      <motion.div key="error-seguimiento" {...ALERTA_MODAL} role="alert" className="overflow-hidden">
+                        <motion.p key={trackingError} {...SACUDIDA} className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs font-semibold rounded-xl">{trackingError}</motion.p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
 
                   <div className="flex gap-3">
                     <div className="relative flex-1">
@@ -625,21 +725,22 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
                           setTrackingCode(e.target.value);
                           if (trackingError) setTrackingError("");
                         }}
-                        className="w-full pl-4 pr-10 py-3.5 rounded-xl border border-stone-200 bg-stone-50/50 text-stone-850 font-bold placeholder-stone-400 focus:outline-none focus:border-brand-500 focus:bg-white transition-all text-sm"
+                        className="peer w-full pl-4 pr-10 py-3.5 rounded-xl border border-stone-200 bg-stone-50/50 text-stone-850 font-bold placeholder-stone-400 focus:outline-none focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/15 transition-[border-color,background-color,box-shadow] duration-200 text-sm"
                       />
-                      <Search className="w-4 h-4 text-stone-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
+                      <Search className="w-4 h-4 text-stone-400 absolute right-3.5 top-1/2 -translate-y-1/2 transition-[color,transform] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] peer-focus:text-brand-500 peer-focus:scale-110 peer-focus:-rotate-12" />
                     </div>
                     <button
                       type="submit"
-                      className="bg-gradient-brand text-white font-bold px-6 rounded-xl text-sm shadow-md hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 shrink-0"
+                      className="press group relative overflow-hidden bg-gradient-brand text-white font-bold px-6 rounded-xl text-sm shadow-md hover:shadow-lg shrink-0"
                     >
+                      <span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 -skew-x-12 bg-white/30 transition-transform duration-700 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-[400%]" />
                       Buscar
                     </button>
                   </div>
                   <p className="text-[11px] text-stone-400 text-center">
                     Serás dirigido al portal de seguimiento con el estado de tus prendas.
                   </p>
-                </form>
+                </motion.form>
               </div>
             </motion.div>
           </div>
@@ -648,50 +749,62 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
         {isLoginOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              {...FONDO_MODAL}
               onClick={() => setIsLoginOpen(false)}
               className="absolute inset-0 bg-stone-900/60 backdrop-blur-sm"
             />
 
             <motion.div
-              initial={{ scale: 0.95, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 20 }}
-              transition={{ type: "spring", duration: 0.4 }}
+              {...panelModal}
+              style={{ transformPerspective: 900 }}
               className="glass-modal bg-white/70 backdrop-blur-2xl backdrop-saturate-150 rounded-3xl p-6 sm:p-8 w-full max-w-md border border-white/60 relative z-10 max-h-[90vh] overflow-y-auto"
             >
               <button
                 onClick={() => setIsLoginOpen(false)}
-                className="absolute top-4 right-4 p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-all"
+                aria-label="Cerrar"
+                className="press absolute top-4 right-4 p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100"
               >
                 <X className="w-5 h-5" />
               </button>
 
               <div className="space-y-6">
                 <div className="flex flex-col items-center text-center space-y-3">
-                  <Image
-                    src="/logo.webp"
-                    alt="Logo Lavandería El Cobre"
-                    width={50}
-                    height={50}
-                    className="h-12 w-auto object-contain"
+                  {/* El zorrito acompaña el acceso: centrifuga mientras carga, sacude la cabeza ante un error y salta al entrar. */}
+                  <Zorrito
+                    tamano={64}
+                    className="w-16"
+                    etiqueta="Logo Lavandería El Cobre"
+                    cargando={authLoading}
+                    estado={authSuccess ? "exito" : authError ? "error" : "normal"}
+                    senal={authError || (authSuccess ? "ok" : "")}
+                    pulso={["login", "register", "forgot", "verificar", "completar"].indexOf(authView)}
                   />
-                  <h3 className="text-xl font-extrabold text-stone-900 font-display">
+                  <motion.h3
+                    key={`titulo-${authView}`}
+                    initial={reducirMovimiento ? false : { opacity: 0, y: 6, filter: "blur(4px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
+                    className="text-xl font-extrabold text-stone-900 font-display"
+                  >
                     {authView === "login" && "Iniciar Sesión"}
                     {authView === "register" && "Crear cuenta de cliente"}
                     {authView === "forgot" && "Recuperar Contraseña"}
                     {authView === "verificar" && "Verifica tu correo"}
                     {authView === "completar" && "Termina de crear tu cuenta"}
-                  </h3>
-                  <p className="text-xs text-stone-500 max-w-xs leading-normal">
+                  </motion.h3>
+                  <motion.p
+                    key={`bajada-${authView}`}
+                    initial={reducirMovimiento ? false : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.25, delay: 0.04, ease: [0.23, 1, 0.32, 1] }}
+                    className="text-xs text-stone-500 max-w-xs leading-normal"
+                  >
                     {authView === "login" && "Ingresa tus datos para acceder a tu intranet de lavandería."}
                     {authView === "register" && "Crea tu cuenta de cliente particular o empresa para revisar tus pedidos e historial."}
                     {authView === "forgot" && "Ingresa tu correo y te enviaremos un enlace de recuperación."}
                     {authView === "verificar" && "Tu cuenta se termina de crear cuando confirmas que el correo es tuyo."}
                     {authView === "completar" && "Tu correo está verificado. Completa tus datos para acceder a tus pedidos."}
-                  </p>
+                  </motion.p>
                 </div>
 
                 <AnimatePresence mode="wait">
@@ -701,9 +814,9 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
                       initial={{ opacity: 0, scale: 0.95 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0 }}
-                      className="py-8 text-center space-y-4 flex flex-col items-center justify-center"
+                      className="py-6 text-center space-y-4 flex flex-col items-center justify-center"
                     >
-                      <CheckCircle2 className="w-12 h-12 text-green-500 animate-bounce" />
+                      <ExitoEnvio />
                       <div>
                         <h4 className="text-lg font-bold text-stone-900">
                           {authView === "login" && "¡Acceso Exitoso!"}
@@ -722,18 +835,20 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
                   ) : (
                     <motion.form
                       key={authView}
-                      initial={{ opacity: 0, x: 10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -10 }}
+                      initial={reducirMovimiento ? { opacity: 0 } : { opacity: 0, y: 10, filter: "blur(4px)" }}
+                      animate={{ opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.26, ease: [0.23, 1, 0.32, 1] } }}
+                      exit={reducirMovimiento ? { opacity: 0 } : { opacity: 0, y: -6, filter: "blur(4px)", transition: { duration: 0.12 } }}
                       onSubmit={handleAuthSubmit}
                       className="space-y-4"
                       noValidate // Desactiva tooltips nativos para mostrar validaciones personalizadas en el bloque `role="alert"`.
                     >
-                      {authError && (
-                        <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-755 text-xs font-semibold rounded-xl">
-                          {authError}
-                        </div>
-                      )}
+                      <AnimatePresence initial={false}>
+                        {authError && (
+                          <motion.div key="error-acceso" {...ALERTA_MODAL} role="alert" className="overflow-hidden">
+                            <motion.p key={authError} {...SACUDIDA} className="p-3 bg-red-50 border border-red-200 text-red-755 text-xs font-semibold rounded-xl">{authError}</motion.p>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                       {authInfo && (
                         <div role="status" className="p-3 bg-green-50 border border-green-200 text-green-700 text-xs font-semibold rounded-xl">
                           {authInfo}
@@ -923,10 +1038,11 @@ export default function Navbar({ paginaInterior = false }: { paginaInterior?: bo
                       <button
                         type="submit"
                         disabled={authLoading || (authView === "login" && esperaIngreso > 0) || ((authView === "register" || authView === "completar") && (!avisoPublicado || !autorizaDatos || !aceptaTerminos))}
-                        className="w-full flex items-center justify-center gap-2 bg-gradient-brand text-white py-3 rounded-xl font-bold text-sm shadow-premium hover:shadow-lg disabled:opacity-50 transition-all duration-200 hover:scale-[1.01] cursor-pointer"
+                        className="press group relative w-full overflow-hidden flex items-center justify-center gap-2 bg-gradient-brand text-white py-3 rounded-xl font-bold text-sm shadow-premium hover:shadow-lg disabled:opacity-50 cursor-pointer"
                       >
+                        <span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/4 -skew-x-12 bg-white/30 transition-transform duration-700 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-[600%]" />
                         {authLoading ? (
-                          <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          <span className="flex items-center gap-2"><span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />Centrifugando…</span>
                         ) : (
                           <>
                             {authView === "login" && (esperaIngreso > 0 ? <><Lock className="w-4 h-4" />Espera {formatoEspera(esperaIngreso)}</> : "Ingresar")}

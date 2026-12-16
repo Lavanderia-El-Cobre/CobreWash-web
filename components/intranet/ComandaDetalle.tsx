@@ -17,6 +17,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import QrCode from "@/components/intranet/QrCode";
+import { ChipEntregaEstimada } from "@/components/intranet/EntregaEstimada";
 import { obtenerEnlaceSeguimiento } from "@/lib/seguimiento/qr";
 import { imprimirComprobante } from "@/lib/seguimiento/imprimir";
 import FlujoProduccion from "@/components/intranet/FlujoProduccion";
@@ -205,6 +206,12 @@ export default function ComandaDetalle({
             </div>
             <div className="text-xs text-stone-500 dark:text-stone-400 space-y-1.5">
               <span className="flex items-center gap-2"><Calendar className="w-3.5 h-3.5" />{comanda.fechaRecepcion}</span>
+              {comanda.fechaEntregaEstimada && (
+                <span className="flex flex-col">
+                  <span>Entrega estimada: <strong className="font-semibold text-stone-700 dark:text-stone-200">{comanda.fechaEntregaEstimada}</strong></span>
+                  <ChipEntregaEstimada iso={comanda.fechaEntregaEstimadaIso} activa={comanda.estado !== "Entregado" && comanda.estado !== "Anulado"} />
+                </span>
+              )}
               {comanda.recepcionista && (
                 <span className="flex items-center gap-2"><User className="w-3.5 h-3.5" />Rec.: {comanda.recepcionista}</span>
               )}
@@ -282,15 +289,16 @@ export function ComprobanteModal({ comanda, onClose }: { comanda: Comanda; onClo
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
+        exit={{ opacity: 0, transition: { duration: 0.12 } }}
+        transition={{ duration: 0.16 }}
         onClick={onClose}
         className="absolute inset-0 bg-stone-900/70 backdrop-blur-sm"
       />
       <motion.div
-        initial={{ scale: 0.94, opacity: 0, y: 24 }}
+        initial={{ scale: 0.97, opacity: 0, y: 12 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.94, opacity: 0, y: 24 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+        exit={{ scale: 0.98, opacity: 0, y: 6, transition: { duration: 0.12 } }}
+        transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
         className="comprobante-contenedor relative z-10 my-auto w-full max-w-sm"
       >
         {/* Ticket — siempre en blanco, como un comprobante impreso */}
@@ -309,6 +317,10 @@ export function ComprobanteModal({ comanda, onClose }: { comanda: Comanda; onClo
               <div className="text-right">
                 <p className="text-stone-400">Recepción</p>
                 <p className="font-semibold">{comanda.fechaRecepcion}</p>
+                {comanda.fechaEntregaEstimada && <>
+                  <p className="mt-1 text-stone-400">Entrega estimada</p>
+                  <p className="font-semibold">{comanda.fechaEntregaEstimada}</p>
+                </>}
               </div>
             </div>
 

@@ -4,10 +4,11 @@ import { useState } from "react";
 import { signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Clock3, Laptop, Loader2, LogOut, Moon, Palette, ShieldCheck, Sun, UserRound } from "lucide-react";
+import { Check, Clock3, Laptop, LogOut, Moon, Palette, ShieldCheck, Sun, UserRound } from "lucide-react";
 import { auth } from "@/lib/firebase/client";
 import { useTheme, type Theme } from "@/components/providers/ThemeProvider";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { PaginaHueso } from "@/components/intranet/Skeleton";
 import { useUsuarioActualContext } from "@/components/intranet/AuthGuard";
 import EncabezadoSeccion from "@/components/intranet/EncabezadoSeccion";
 import LimitesEtapasConfig from "@/components/intranet/LimitesEtapasConfig";
@@ -56,7 +57,7 @@ export default function ConfiguracionPage() {
     ...(usuario?.rol.nombre === "admin" ? [{ id: "limites" as const, label: "Límites de etapas", detalle: "Alertas de producción", icono: Clock3 }] : []),
   ];
   if (!permitido || !usuario) {
-    return <p className="flex items-center justify-center gap-2 py-24 text-sm text-stone-500"><Loader2 className="h-5 w-5 animate-spin text-brand-500" />Cargando configuración…</p>;
+    return <PaginaHueso variante="panel" etiqueta="Cargando configuración…" />;
   }
   const nombre = [usuario.nombre, usuario.apellido].filter(Boolean).join(" ");
   const iniciales = [usuario.nombre, usuario.apellido].filter(Boolean).map((p) => p!.trim()[0]).join("").toUpperCase() || "?";
@@ -72,9 +73,9 @@ export default function ConfiguracionPage() {
       <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start">
         <motion.nav
           aria-label="Secciones de configuración"
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
           className="glass-panel -mx-1 flex gap-1 overflow-x-auto rounded-2xl p-1.5 lg:sticky lg:top-4 lg:mx-0 lg:flex-col lg:overflow-visible"
         >
           {tabs.map((t) => {
@@ -87,7 +88,7 @@ export default function ConfiguracionPage() {
                 onClick={() => setTab(t.id)}
                 className={`relative flex shrink-0 cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 text-left transition-colors lg:py-3 ${activo ? "text-white" : "text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-white/5"}`}
               >
-                {activo && <motion.span layoutId="config-activa" transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-xl bg-gradient-brand shadow-premium" />}
+                {activo && <motion.span layoutId="config-activa" transition={{ type: "spring", bounce: 0, duration: 0.22 }} className="absolute inset-0 rounded-xl bg-gradient-brand shadow-premium" />}
                 <t.icono className="relative h-4 w-4 shrink-0" />
                 <span className="relative">
                   <span className="block whitespace-nowrap text-sm font-bold">{t.label}</span>
@@ -102,10 +103,10 @@ export default function ConfiguracionPage() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={tab}
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
               className="space-y-6"
             >
               {tab === "apariencia" && (
@@ -117,7 +118,7 @@ export default function ConfiguracionPage() {
                         <motion.button
                           key={id}
                           type="button"
-                          whileHover={{ y: -2 }}
+                          whileHover={{ y: -2, transition: { duration: 0.12 } }}
                           whileTap={{ scale: 0.98 }}
                           onClick={() => setTheme(id)}
                           aria-pressed={activo}

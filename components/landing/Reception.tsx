@@ -1,13 +1,49 @@
 "use client";
 
-import Image from "next/image";
+import { useEffect, useState } from "react";
 import { Clock, MapPin, Phone, Mail, Navigation } from "lucide-react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import TituloSeccion from "./movimiento/TituloSeccion";
+import ImagenParallax from "./movimiento/ImagenParallax";
+import { RevelarGrupo, RevelarItem } from "./movimiento/Revelar";
+import { estadoAtencion } from "@/lib/landing/horario";
+
+/**
+ * Píldora "Abierto ahora / Cerrado" con un punto que late cuando la recepción
+ * atiende. Se calcula sólo en el navegador (tras montar) para no desalinear la
+ * hidratación y se refresca cada minuto.
+ */
+function EstadoAtencion() {
+  const [estado, setEstado] = useState<ReturnType<typeof estadoAtencion> | null>(null);
+  useEffect(() => {
+    const actualizar = () => setEstado(estadoAtencion(new Date()));
+    actualizar();
+    const intervalo = window.setInterval(actualizar, 60_000);
+    return () => window.clearInterval(intervalo);
+  }, []);
+  return (
+    <AnimatePresence>
+      {estado && (
+        <motion.p
+          initial={{ opacity: 0, y: 6, filter: "blur(4px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          className={`inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-[11px] font-bold ${estado.abierto ? "bg-emerald-500/10 text-emerald-700" : "bg-stone-500/10 text-stone-600"}`}
+        >
+          <span className={`relative h-2 w-2 rounded-full ${estado.abierto ? "pulso-vivo bg-emerald-500 text-emerald-500" : "bg-stone-400"}`} />
+          {estado.texto}
+        </motion.p>
+      )}
+    </AnimatePresence>
+  );
+}
 
 /**
  * Sección de atención presencial (`#recepcion`) con horarios, dirección en Calama y canales de contacto.
+ * Muestra si la recepción está abierta en este momento (hora de Chile).
  */
 export default function Reception() {
+  const reducir = useReducedMotion();
   const contactDetails = [
     {
       id: "schedule",
@@ -15,6 +51,7 @@ export default function Reception() {
       icon: Clock,
       content: (
         <div className="space-y-1 text-stone-750">
+          <EstadoAtencion />
           <p className="text-sm font-semibold flex justify-between">
             <span>Lunes a Viernes:</span>
             <span className="text-brand-650 font-bold">11:30 - 20:00</span>
@@ -89,75 +126,72 @@ export default function Reception() {
   ];
 
   return (
-    <section id="recepcion" className="py-20 bg-gradient-light relative">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-          
-          <div className="lg:col-span-7 space-y-10">
-            <div className="space-y-4">
-              <h2 className="text-xs uppercase tracking-widest text-brand-650 font-bold">Atención Presencial</h2>
-              <h3 className="text-3xl sm:text-4xl font-extrabold text-stone-900">
-                Punto de Recepción <span className="text-brand-600">en Calama</span>
-              </h3>
-              <div className="h-1 w-20 bg-brand-500 rounded-full mt-2" />
-              <p className="text-stone-600 text-base max-w-xl leading-relaxed">
-                Visítanos en nuestra sucursal central para entregar tus prendas personalmente. Contamos con una recepción rápida pensada en tu comodidad.
-              </p>
-            </div>
+    <section id="recepcion" className="relative overflow-hidden bg-gradient-light py-20 sm:py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-6">
+          <div className="space-y-10 lg:col-span-7">
+            <TituloSeccion
+              alineacion="izquierda"
+              antetitulo="Atención Presencial"
+              titulo="Punto de Recepción"
+              resaltado="en Calama"
+              descripcion="Visítanos en nuestra sucursal central para entregar tus prendas personalmente. Contamos con una recepción rápida pensada en tu comodidad."
+            />
+
+            <RevelarGrupo className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-1">
               {contactDetails.map((detail, index) => {
                 const IconComponent = detail.icon;
                 return (
-                  <motion.div
-                    key={detail.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.5, delay: index * 0.1 }}
-                    className="glass-card bg-white/55 backdrop-blur-lg rounded-2xl p-6 shadow-premium flex gap-5 items-start"
-                  >
-                    <div className="p-3 bg-brand-50 text-brand-600 rounded-xl shrink-0">
-                      <IconComponent className="w-5 h-5" />
+                  <RevelarItem key={detail.id} indice={index} paso={0.12} efecto="izquierda">
+                    <div className="lift glass-card group flex items-start gap-5 rounded-2xl bg-white/55 p-6 shadow-premium backdrop-blur-lg">
+                      <div className="shrink-0 rounded-xl bg-brand-50 p-3 text-brand-600 transition-[transform,background-color,color] duration-300 ease-[var(--ease-spring)] group-hover:-rotate-6 group-hover:scale-110 group-hover:bg-brand-500 group-hover:text-white">
+                        <IconComponent className="h-5 w-5" />
+                      </div>
+                      <div className="flex-1 space-y-3">
+                        <h3 className="text-base font-extrabold text-stone-900">
+                          {detail.title}
+                        </h3>
+                        <div>{detail.content}</div>
+                      </div>
                     </div>
-                    <div className="space-y-3 flex-1">
-                      <h4 className="text-base font-extrabold text-stone-900">
-                        {detail.title}
-                      </h4>
-                      <div>{detail.content}</div>
-                    </div>
-                  </motion.div>
+                  </RevelarItem>
                 );
               })}
-            </div>
+            </RevelarGrupo>
           </div>
 
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="lg:col-span-5 relative"
-          >
+          <div className="relative lg:col-span-5">
             <div className="relative mx-auto max-w-md lg:max-w-none">
-              <div className="absolute -inset-3 bg-gradient-to-br from-brand-300 to-copper-600 opacity-15 rounded-3xl blur-md -z-10" />
+              <div aria-hidden className="absolute -inset-3 -z-10 animate-[halo-respirar_8s_ease-in-out_infinite] rounded-3xl bg-gradient-to-br from-brand-300 to-copper-600 opacity-20 blur-xl" />
 
-              <div className="overflow-hidden rounded-2xl border-4 border-white shadow-2xl relative aspect-[4/3] sm:aspect-[16/10] lg:aspect-[3/4]">
-                <Image
-                  src="/images/reception.webp"
-                  alt="Recepción de Lavandería El Cobre"
-                  fill
-                  sizes="(max-w-768px) 100vw, 50vw"
-                  className="object-cover transform hover:scale-102 transition-transform duration-500"
-                />
-              </div>
+              <ImagenParallax
+                src="/images/reception.webp"
+                alt="Recepción de Lavandería El Cobre"
+                sizes="(max-width: 768px) 100vw, 50vw"
+                direccion="abajo"
+                className="aspect-[4/3] sm:aspect-[16/10] lg:aspect-[3/4]"
+                marcoClassName="rounded-2xl border-4 border-white shadow-2xl"
+              />
 
-              <div className="absolute -top-4 -right-4 bg-brand-600 text-white px-5 py-3 rounded-xl shadow-lg border border-brand-500 max-w-[200px]">
-                <p className="text-[10px] text-brand-100 font-bold uppercase tracking-wider">¿Dónde estamos?</p>
-                <p className="text-xs font-bold mt-0.5 leading-snug">Av. Balmaceda 1276 - 1364, Calama</p>
-              </div>
+              <motion.a
+                href="https://maps.google.com/?q=Avenida+Balmaceda+1276,+Calama"
+                target="_blank"
+                rel="noopener noreferrer"
+                initial={reducir ? { opacity: 0 } : { opacity: 0, scale: 0.7, y: 20, rotate: 6 }}
+                whileInView={{ opacity: 1, scale: 1, y: 0, rotate: 0 }}
+                viewport={{ once: true }}
+                transition={{ type: "spring", bounce: 0.4, duration: 0.9, delay: 0.9 }}
+                className="press group absolute -right-4 -top-4 max-w-[210px] rounded-xl border border-brand-500 bg-brand-600 px-5 py-3 text-white shadow-lg"
+              >
+                <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-brand-100">
+                  <MapPin className="h-3 w-3 transition-transform duration-300 ease-[var(--ease-spring)] group-hover:-translate-y-0.5 group-hover:scale-125" />
+                  ¿Dónde estamos?
+                </p>
+                <p className="mt-0.5 text-xs font-bold leading-snug">Av. Balmaceda 1276 - 1364, Calama</p>
+              </motion.a>
             </div>
-          </motion.div>
+          </div>
 
         </div>
       </div>

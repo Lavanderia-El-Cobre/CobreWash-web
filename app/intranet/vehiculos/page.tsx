@@ -36,6 +36,7 @@ import AdjuntarEvidencia from "@/components/intranet/AdjuntarEvidencia";
 import FotoEvidencia from "@/components/intranet/FotoEvidencia";
 import { confirmarMovimientoFlota, MENSAJE_FOTOS_PENDIENTES, subirEvidenciasInspeccion } from "@/lib/vehiculos/movimientos";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { PaginaHueso, TarjetasHueso, ZonaCarga } from "@/components/intranet/Skeleton";
 import { useUsuarioActualContext } from "@/components/intranet/AuthGuard";
 import EncabezadoSeccion, { BOTON_ENCABEZADO, BOTON_ENCABEZADO_SECUNDARIO } from "@/components/intranet/EncabezadoSeccion";
 import ModalIntranet, { BOTON_MODAL_PRIMARIO, BOTON_MODAL_SECUNDARIO } from "@/components/intranet/ModalIntranet";
@@ -747,11 +748,7 @@ export default function VehiculosPage() {
   };
 
   if (!permitido) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-7 w-7 animate-spin text-brand-500" />
-      </div>
-    );
+    return <PaginaHueso variante="tarjetas" indicadores={4} etiqueta="Cargando flota…" />;
   }
 
   return (
@@ -759,9 +756,10 @@ export default function VehiculosPage() {
       <AnimatePresence>
         {notice && (
           <motion.div
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
+            initial={{ opacity: 0, y: -8, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.12 } }}
+            transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
             role={notice.tipo === "error" ? "alert" : "status"}
             aria-live="polite"
             className={`fixed right-5 top-5 z-[120] flex max-w-md items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-xl ${noticeStyle[notice.tipo]}`}
@@ -841,9 +839,9 @@ export default function VehiculosPage() {
         ].map((item, idx) => (
           <motion.div
             key={item.label}
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: idx * 0.05 }}
+            transition={{ duration: 0.16, delay: Math.min(idx * 0.02, 0.08) }}
             className="glass-panel rounded-2xl border border-stone-200/80 p-4 dark:border-white/10"
           >
             <div className="flex items-center justify-between gap-2">
@@ -956,12 +954,9 @@ export default function VehiculosPage() {
           </div>
 
           {loading && vehiculos.length === 0 ? (
-            <div className="glass-panel flex items-center justify-center rounded-2xl border border-stone-200/80 p-12 dark:border-white/10">
-              <Loader2 className="h-6 w-6 animate-spin text-brand-500" />
-              <span className="ml-3 text-sm font-medium text-stone-600 dark:text-stone-400">
-                Cargando catálogo de flota...
-              </span>
-            </div>
+            <ZonaCarga etiqueta="Cargando catálogo de flota…">
+              <TarjetasHueso cantidad={3} />
+            </ZonaCarga>
           ) : resumenFiltrado.length === 0 ? (
             <div className="glass-panel rounded-2xl border border-stone-200/80 p-12 text-center dark:border-white/10">
               <Truck className="mx-auto h-10 w-10 text-stone-300 dark:text-stone-600" />
@@ -988,9 +983,9 @@ export default function VehiculosPage() {
                 return (
                   <motion.article
                     key={vehiculo.id}
-                    initial={{ opacity: 0, scale: 0.96, y: 10 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    transition={{ delay: Math.min(i * 0.04, 0.25) }}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.16, delay: Math.min(i * 0.02, 0.1) }}
                     className="glass-panel flex flex-col justify-between rounded-2xl border border-stone-200/80 p-5 transition-colors hover:border-brand-500/30 dark:border-white/10 dark:hover:border-brand-500/20"
                   >
                     <div>
@@ -1092,7 +1087,7 @@ export default function VehiculosPage() {
                         <button
                           type="button"
                           onClick={() => abrirModalSalida(vehiculo.id)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-brand px-3.5 py-2 text-xs font-bold text-white shadow-premium transition-all hover:shadow-md cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-brand px-3.5 py-2 text-xs font-bold text-white shadow-premium press hover:shadow-md cursor-pointer"
                         >
                           <ArrowUpRight className="h-3.5 w-3.5" />
                           Dar salida
@@ -1262,7 +1257,7 @@ export default function VehiculosPage() {
                       <button
                         type="button"
                         onClick={() => abrirModalRetorno(salida)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-brand px-4 py-2 text-xs font-bold text-white shadow-premium transition-all hover:shadow-lg cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-brand px-4 py-2 text-xs font-bold text-white shadow-premium press hover:shadow-lg cursor-pointer"
                       >
                         <ArrowDownLeft className="h-4 w-4" />
                         Registrar regreso
@@ -2418,7 +2413,7 @@ export default function VehiculosPage() {
                       <button
                         type="button"
                         onClick={() => setSalidaDetalle(null)}
-                        className="rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-bold text-white shadow-premium transition-all hover:shadow-lg cursor-pointer"
+                        className="rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-bold text-white shadow-premium press hover:shadow-lg cursor-pointer"
                       >
                         Cerrar ficha
                       </button>

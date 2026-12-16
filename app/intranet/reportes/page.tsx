@@ -11,6 +11,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { IndicadoresHueso, PaginaHueso, PanelHueso, ZonaCarga } from "@/components/intranet/Skeleton";
 import { useUsuarioActualContext } from "@/components/intranet/AuthGuard";
 import { HBarChart, DonutChart, BarChart } from "@/components/intranet/Charts";
 import GlassSelect from "@/components/ui/GlassSelect";
@@ -129,14 +130,7 @@ export default function ReportesPage() {
   };
 
   if (!permitido)
-    return (
-      <div className="flex justify-center py-24">
-        <Loader2
-          aria-label="Verificando acceso"
-          className="h-6 w-6 animate-spin text-brand-500"
-        />
-      </div>
-    );
+    return <PaginaHueso variante="panel" etiqueta="Verificando acceso…" />;
 
   return (
     <div className="min-h-screen space-y-6 p-4 text-stone-900 sm:p-6 dark:text-stone-100">
@@ -256,7 +250,7 @@ export default function ReportesPage() {
       </div>
 
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
         className="flex flex-wrap gap-2"
       >
@@ -285,18 +279,18 @@ export default function ReportesPage() {
         </div>
       )}
       {cargando && (
-        <div
-          role="status"
-          className={`${panel} flex items-center justify-center gap-2 py-16 text-sm text-stone-500`}
-        >
-          <Loader2 className="h-5 w-5 animate-spin text-brand-500" />
-          Generando reporte…
-        </div>
+        <ZonaCarga etiqueta="Generando reporte…" className="space-y-4">
+          <IndicadoresHueso cantidad={4} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <PanelHueso />
+            <PanelHueso />
+          </div>
+        </ZonaCarga>
       )}
       {!cargando && !error && datos && (
         <>
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             className="grid grid-cols-2 gap-3 lg:grid-cols-3"
           >
@@ -340,7 +334,7 @@ export default function ReportesPage() {
             <>
               <motion.div
                 key={vista}
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="grid gap-4 lg:grid-cols-3"
               >

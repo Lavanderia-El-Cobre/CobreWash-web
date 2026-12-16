@@ -15,7 +15,6 @@ import {
   AlertCircle,
   UserCheck,
   UserX,
-  Loader2,
   Building2,
 } from "lucide-react";
 import { QueryFetchPolicy } from "firebase/data-connect";
@@ -41,6 +40,7 @@ import {
 } from "@/lib/auth-validation";
 import { useUsuarioActualContext } from "@/components/intranet/AuthGuard";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { Hueso, IndicadoresHueso, PaginaHueso, TarjetasHueso, ZonaCarga } from "@/components/intranet/Skeleton";
 import GlassSelect from "@/components/ui/GlassSelect";
 import EncabezadoSeccion, { BOTON_ENCABEZADO } from "@/components/intranet/EncabezadoSeccion";
 import ModalIntranet, { BOTON_MODAL_PRIMARIO } from "@/components/intranet/ModalIntranet";
@@ -248,13 +248,7 @@ export default function UsuariosPage() {
     }
   };
 
-  if (!permitido) {
-    return (
-      <div className="flex h-full items-center justify-center py-24">
-        <Loader2 className="w-6 h-6 text-brand-500 animate-spin" />
-      </div>
-    );
-  }
+  if (!permitido) return <PaginaHueso variante="tarjetas" indicadores={4} etiqueta="Cargando usuarios…" />;
 
   return (
     <div className="min-h-screen text-stone-900 dark:text-stone-100 p-4 sm:p-6 space-y-6">
@@ -282,26 +276,23 @@ export default function UsuariosPage() {
       </EncabezadoSeccion>
 
       {loading ? (
-        <div className="flex items-center justify-center py-24">
-          <Loader2 className="w-6 h-6 text-brand-500 animate-spin" />
-        </div>
+        <ZonaCarga etiqueta="Cargando usuarios…" className="space-y-6">
+          <IndicadoresHueso cantidad={4} />
+          <div className="flex gap-2"><Hueso className="h-9 w-24 rounded-xl" /><Hueso className="h-9 w-24 rounded-xl" /><Hueso className="h-9 w-24 rounded-xl" /><Hueso className="ml-auto h-9 w-64 rounded-xl" /></div>
+          <TarjetasHueso cantidad={6} />
+        </ZonaCarga>
       ) : (
         <>
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="grid grid-cols-2 lg:grid-cols-4 gap-3"
-          >
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {roles.map((rol, i) => {
               const rc = roleColors[rol.nombre] ?? defaultRoleColor;
               const count = usuarios.filter((u) => u.rol.id === rol.id).length;
               return (
                 <motion.div
                   key={rol.id}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.1 + i * 0.06 }}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.16, delay: Math.min(i * 0.02, 0.08) }}
                   className="glass-panel rounded-2xl p-4"
                 >
                   <p className={`text-2xl font-display font-extrabold ${rc.text}`}>{count}</p>
@@ -309,14 +300,9 @@ export default function UsuariosPage() {
                 </motion.div>
               );
             })}
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.18 }}
-            className="flex flex-col sm:flex-row gap-3"
-          >
+          <div className="flex flex-col sm:flex-row gap-3">
             <div className="flex gap-2">
               {tabs.map((t) => {
                 const count = t === "Todos" ? usuarios.length : t === "Activos" ? activeCount : inactiveCount;
@@ -324,7 +310,7 @@ export default function UsuariosPage() {
                   <button
                     key={t}
                     onClick={() => setTab(t)}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    className={`press flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
                       tab === t
                         ? "bg-brand-500 text-white"
                         : "bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 hover:bg-stone-200 dark:hover:bg-stone-700 hover:text-stone-700 dark:hover:text-stone-200"
@@ -353,14 +339,9 @@ export default function UsuariosPage() {
               />
               <Search className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.24 }}
-            className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
-          >
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             <AnimatePresence mode="popLayout">
               {filtered.map((usuario, i) => {
                 const rc = roleColors[usuario.rol.nombre] ?? defaultRoleColor;
@@ -369,11 +350,12 @@ export default function UsuariosPage() {
                 return (
                   <motion.div
                     key={usuario.id}
-                    initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ delay: i * 0.06 }}
-                    whileHover={{ y: -3, transition: { duration: 0.2 } }}
+                    layout="position"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
+                    transition={{ duration: 0.16, delay: Math.min(i * 0.02, 0.1), layout: { duration: 0.18, ease: [0.23, 1, 0.32, 1] } }}
+                    whileHover={{ y: -2, transition: { duration: 0.12 } }}
                     className="glass-panel rounded-2xl p-5 hover:border-brand-500/30 dark:hover:border-brand-500/20 transition-colors group"
                   >
                     <div className="flex items-start justify-between mb-4">
@@ -448,7 +430,7 @@ export default function UsuariosPage() {
                 No se encontraron usuarios.
               </div>
             )}
-          </motion.div>
+          </div>
         </>
       )}
 

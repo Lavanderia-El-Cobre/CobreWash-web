@@ -51,6 +51,8 @@ export interface Comanda {
   precioKg?: number;
   fechaRecepcion: string;
   fechaEntregaEstimada?: string;
+  /** Instante ISO de la entrega estimada (para atrasos y edición). */
+  fechaEntregaEstimadaIso?: string;
   /** Índice 0-4 de la etapa en curso; 5 = entregado; null = pendiente/anulado. */
   etapaActual: number | null;
   estado: EstadoComanda;

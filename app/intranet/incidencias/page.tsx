@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock3, Eye, Loader2, Search, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock3, Eye, Search, ShieldAlert } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { ListaHueso, PaginaHueso, ZonaCarga } from "@/components/intranet/Skeleton";
 import EncabezadoSeccion from "@/components/intranet/EncabezadoSeccion";
 import ModalIntranet from "@/components/intranet/ModalIntranet";
 import GlassSelect from "@/components/ui/GlassSelect";
@@ -96,7 +97,7 @@ export default function IncidenciasPage() {
     } finally { setSaving(false); }
   };
 
-  if (!permitido) return <div className="flex justify-center py-24"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+  if (!permitido) return <PaginaHueso variante="lista" indicadores={3} etiqueta="Cargando incidencias…" />;
 
   const abiertas = incidencias.filter((item) => item.estado === "ABIERTA").length;
   const revision = incidencias.filter((item) => item.estado === "EN_REVISION").length;
@@ -118,7 +119,7 @@ export default function IncidenciasPage() {
         { label: "Abiertas", value: abiertas, icon: AlertTriangle, tone: "text-red-600 bg-red-500/10" },
         { label: "En revisión", value: revision, icon: Clock3, tone: "text-amber-600 bg-amber-500/10" },
         { label: "Resueltas", value: resueltas, icon: CheckCircle2, tone: "text-emerald-600 bg-emerald-500/10" },
-      ].map((item, index) => <motion.article key={item.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.05 }} className="glass-panel rounded-2xl p-4">
+      ].map((item, index) => <motion.article key={item.label} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, delay: Math.min(index * 0.02, 0.08) }} className="glass-panel rounded-2xl p-4">
         <div className="flex items-center justify-between"><div><p className="text-xs font-semibold text-stone-500">{item.label}</p><p className="mt-1 font-display text-2xl font-extrabold">{item.value}</p></div><span className={`grid h-10 w-10 place-items-center rounded-xl ${item.tone}`}><item.icon className="h-5 w-5" /></span></div>
       </motion.article>)}
     </section>
@@ -135,7 +136,7 @@ export default function IncidenciasPage() {
         <span>Incidencia</span><span>Comanda</span><span>Cliente / motivo</span><span>Registrada</span><span>Estado</span><span />
       </div>
       <div className="divide-y divide-stone-200/70 dark:divide-white/5">
-        {loading ? <div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin text-brand-500" /></div> : visibles.map((item, index) => <motion.article key={item.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: index * 0.03 }} className="grid gap-3 p-4 transition-colors hover:bg-brand-50/40 lg:grid-cols-[0.65fr_1fr_1.4fr_1fr_0.8fr_44px] lg:items-center lg:gap-4 lg:px-5 dark:hover:bg-brand-500/5">
+        {loading ? <ZonaCarga etiqueta="Cargando incidencias…"><ListaHueso elementos={4} /></ZonaCarga> : visibles.map((item, index) => <motion.article key={item.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.14, delay: Math.min(index * 0.015, 0.1) }} className="grid gap-3 p-4 transition-colors duration-150 hover:bg-brand-50/40 lg:grid-cols-[0.65fr_1fr_1.4fr_1fr_0.8fr_44px] lg:items-center lg:gap-4 lg:px-5 dark:hover:bg-brand-500/5">
           <div><span className="text-[10px] font-bold uppercase text-stone-400 lg:hidden">Incidencia</span><p className="font-bold">INC-{item.id.slice(0, 8)}</p></div>
           <div><span className="text-[10px] font-bold uppercase text-stone-400 lg:hidden">Comanda</span><p className="font-semibold text-brand-600 dark:text-brand-400">{item.comanda?.numeroComanda}</p></div>
           <div className="min-w-0"><p className="truncate text-sm font-semibold">{item.comanda?.cliente?.nombre}</p><p className="truncate text-xs text-stone-500">{item.motivo}</p></div>
