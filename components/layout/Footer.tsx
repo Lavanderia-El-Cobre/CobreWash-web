@@ -4,6 +4,8 @@ import { connection } from "next/server";
 import { Phone, Mail, MapPin, ExternalLink, ShieldCheck, Clock } from "lucide-react";
 import { configuracionLegal } from "@/lib/privacidad/configuracion";
 import { formatRut } from "@/lib/validators";
+import { Revelar, RevelarGrupo, RevelarItem } from "@/components/landing/movimiento/Revelar";
+import FooterEscena from "@/components/layout/FooterEscena";
 
 // Íconos SVG inline para evitar inconsistencias o retiro de marcas en lucide-react.
 const FacebookIcon = ({ className }: { className?: string }) => (
@@ -44,12 +46,12 @@ export default async function Footer() {
   ];
 
   return (
-    <footer className="bg-stone-50 border-t border-stone-200 pt-16 pb-8">
+    <footer className="relative overflow-hidden bg-stone-50 border-t border-stone-200 pt-16 pb-4">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 mb-12">
+        <RevelarGrupo className="grid grid-cols-1 md:grid-cols-12 gap-10 mb-12">
           
-          <div className="md:col-span-5 space-y-6">
+          <RevelarItem indice={0} className="md:col-span-5 space-y-6">
             <div className="flex items-center gap-3">
               <Image
                 src="/logo.webp"
@@ -66,9 +68,9 @@ export default async function Footer() {
             <p className="text-stone-600 text-sm max-w-sm leading-relaxed">
               Líderes en servicios de lavado y sanitización industrial y de hogar en Calama. Comprometidos con el cuidado textil de excelencia, la puntualidad en los plazos de entrega y la sustentabilidad ecológica.
             </p>
-          </div>
+          </RevelarItem>
 
-          <div className="md:col-span-3 space-y-4">
+          <RevelarItem indice={1} className="md:col-span-3 space-y-4">
             <h4 className="text-xs uppercase tracking-wider text-brand-700 font-extrabold">Nuestras Redes</h4>
             <ul className="space-y-3.5">
               {socialLinks.map((social) => {
@@ -81,7 +83,7 @@ export default async function Footer() {
                       rel="noopener noreferrer"
                       className="text-stone-600 hover:text-brand-650 text-sm font-semibold transition-colors flex items-center gap-2.5 group w-fit"
                     >
-                      <div className="p-2 bg-stone-100 group-hover:bg-brand-50 text-stone-750 group-hover:text-brand-600 rounded-lg transition-colors">
+                      <div className="p-2 bg-stone-100 group-hover:bg-brand-50 text-stone-750 group-hover:text-brand-600 rounded-lg transition-[transform,background-color,color] duration-300 ease-[var(--ease-spring)] group-hover:-translate-y-0.5 group-hover:-rotate-6">
                         <IconComponent className="w-4 h-4 shrink-0" />
                       </div>
                       <div className="flex flex-col">
@@ -93,9 +95,9 @@ export default async function Footer() {
                 );
               })}
             </ul>
-          </div>
+          </RevelarItem>
 
-          <div className="md:col-span-4 space-y-4">
+          <RevelarItem indice={2} className="md:col-span-4 space-y-4">
             <h4 className="text-xs uppercase tracking-wider text-brand-700 font-extrabold">Información de Contacto</h4>
             <ul className="space-y-3.5">
               <li className="flex items-start gap-3 text-stone-600 text-sm">
@@ -143,10 +145,11 @@ export default async function Footer() {
                 </div>
               </li>
             </ul>
-          </div>
+          </RevelarItem>
 
-        </div>
+        </RevelarGrupo>
 
+        <Revelar efecto="subir">
         <section aria-labelledby="identificacion-legal" className="glass-card mb-8 rounded-3xl bg-white/55 p-5 text-sm text-stone-600 shadow-premium backdrop-blur-lg sm:p-7">
           <h4 id="identificacion-legal" className="mb-4 flex items-center gap-3 text-xs font-extrabold uppercase tracking-wider text-brand-700"><span className="rounded-xl bg-brand-50 p-2.5"><ShieldCheck className="h-5 w-5" /></span>Identificación y datos personales</h4>
           {legal.identidadCompleta ? (
@@ -160,6 +163,7 @@ export default async function Footer() {
           <p className="mt-4">Para solicitudes sobre tus datos personales, utiliza el <Link href="/privacidad/derechos" className="font-semibold text-brand-700 underline">formulario de derechos</Link>. No necesitas una cuenta.</p>
           {legal.email && <p className="mt-2 break-words">Contacto adicional de privacidad: <a href={`mailto:${legal.email}`} className="font-semibold text-brand-700 underline">{legal.email}</a>.</p>}
         </section>
+        </Revelar>
 
         <div className="pt-8 border-t border-stone-250 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-stone-500 font-medium">
           <p className="text-center sm:text-left">
@@ -182,6 +186,10 @@ export default async function Footer() {
           </nav>
         </div>
 
+      </div>
+      {/* Cierre: "EL COBRE" colgado en un tendedero y el zorrito para volver arriba. */}
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <FooterEscena />
       </div>
     </footer>
   );
