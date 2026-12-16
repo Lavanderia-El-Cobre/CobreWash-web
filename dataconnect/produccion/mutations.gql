@@ -11,6 +11,8 @@ mutation CrearComandaConFlujo(
   # subtotal = peso × precio (redondeado al peso más cercano).
   $modalidadCobro: UnidadCobro! = PRENDA
   $precioKg: Float
+  # Opcional: compromiso de entrega que ve el cliente en el seguimiento.
+  $fechaEntregaEstimada: Timestamp
   $detalles: [ComandaDetalle_Data!]! @allow(fields: "tipoPrendaId tipoServicioId cantidad detalle pesoKg precioUnitario subtotal", maxCount: 100)
 ) @auth(level: USER) @transaction {
   query @redact @check(expr: "vars.numeroComanda.matches('^[A-Za-z0-9-]{1,20}$') && (!vars.numeroComanda.upperAscii().startsWith('ELCOBRE-') || (vars.numeroComanda.upperAscii().matches('^ELCOBRE-[A-Z0-9]{4}$') && vars.numeroComanda.upperAscii().matches('^ELCOBRE-[A-Z0-9]*[A-Z][A-Z0-9]*$') && vars.numeroComanda.upperAscii().matches('^ELCOBRE-[A-Z0-9]*[0-9][A-Z0-9]*$'))) && vars.detalles.size() > 0 && vars.detalles.all(d, has(d.tipoPrendaId) && d.tipoPrendaId != null && has(d.tipoServicioId) && d.tipoServicioId != null && has(d.cantidad) && d.cantidad != null && d.cantidad > 0 && has(d.precioUnitario) && d.precioUnitario != null && d.precioUnitario >= 0 && has(d.subtotal) && d.subtotal != null && d.subtotal >= 0 && (!has(d.pesoKg) || d.pesoKg == null || (d.pesoKg > 0.0 && d.pesoKg <= 10000.0)) && (vars.modalidadCobro == 'KILO' ? (has(d.pesoKg) && d.pesoKg != null && d.precioUnitario == vars.precioKg && d.subtotal >= d.pesoKg * d.precioUnitario - 1.0 && d.subtotal <= d.pesoKg * d.precioUnitario + 1.0) : d.subtotal == double(d.cantidad) * d.precioUnitario)) && (vars.modalidadCobro != 'KILO' || (has(vars.precioKg) && vars.precioKg != null && vars.precioKg > 0.0 && vars.precioKg <= 1000000.0))", message: "Las prendas, cantidades, montos, el precio por kg o los pesos son inválidos") {
@@ -35,6 +37,7 @@ mutation CrearComandaConFlujo(
     observaciones: $observaciones
     modalidadCobro: $modalidadCobro
     precioKg: $precioKg
+    fechaEntregaEstimada: $fechaEntregaEstimada
     recepcionistaId_expr: "auth.uid"
     estado: PENDIENTE
     comandaDetalles_on_comanda: $detalles
@@ -138,4 +141,25 @@ mutation EditarComandaConDetalles(
     detalles: comandaDetalles(where: { comandaId: { eq: $id } }) { subtotal_sum }
   }
   comanda_update(id: $id, data: { valorTotal_expr: "response.totales.detalles[0].subtotal_sum" })
+}
+
+# Fija, cambia o quita (null) la entrega estimada de una comanda activa.
+# No toca `actualizadoEn`: es un dato de planificación independiente de las
+# prendas, así que no invalida un formulario de edición abierto en otro equipo.
+# Va en su propia mutación para que los clientes que llaman a
+# EditarComandaConDetalles sin conocer este campo nunca lo borren.
+mutation FijarEntregaEstimadaComanda($id: UUID!, $fechaEntregaEstimada: Timestamp) @auth(level: USER) @transaction {
+  query @redact {
+    usuario(id_expr: "auth.uid") @check(expr: "this != null", message: "Perfil no encontrado") {
+      activo @check(expr: "this == true", message: "La cuenta está inactiva")
+      rol { nombre @check(expr: "this in ['admin', 'recepcionista']", message: "No autorizado para gestionar comandas") }
+    }
+    comanda(id: $id) @check(expr: "this != null", message: "Comanda no encontrada") {
+      estado @check(expr: "this in ['PENDIENTE', 'EN_PROCESO', 'FINALIZADA']", message: "Solo puedes fijar la entrega de comandas activas")
+    }
+  }
+  comanda_update(
+    first: { where: { id: { eq: $id }, estado: { in: [PENDIENTE, EN_PROCESO, FINALIZADA] } } }
+    data: { fechaEntregaEstimada: $fechaEntregaEstimada }
+  ) @check(expr: "this != null", message: "La comanda ya no está activa")
 }

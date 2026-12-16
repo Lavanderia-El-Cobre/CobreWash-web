@@ -29,3 +29,16 @@ describe("respuesta del guardado", () => {
     await expect(guardarComandaConFlujo(variables)).rejects.toBe(error);
   });
 });
+
+describe("entrega estimada", () => {
+  it("envía la fecha o null a FijarEntregaEstimadaComanda", async () => {
+    const { fijarEntregaEstimada } = await import("./guardar");
+    mocks.mutate.mockResolvedValue({ data: { comanda_update: { id: "uuid" } } });
+    await fijarEntregaEstimada("uuid", "2026-12-16T21:30:00.000Z");
+    await fijarEntregaEstimada("uuid", null);
+    expect(mocks.mutate.mock.calls.map(([ref]) => ref)).toEqual([
+      { name: "FijarEntregaEstimadaComanda", variables: { id: "uuid", fechaEntregaEstimada: "2026-12-16T21:30:00.000Z" } },
+      { name: "FijarEntregaEstimadaComanda", variables: { id: "uuid", fechaEntregaEstimada: null } },
+    ]);
+  });
+});

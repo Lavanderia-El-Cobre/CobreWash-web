@@ -125,6 +125,29 @@ await check("recupera el QR de una comanda guardada aunque los filtros la oculte
   assert.equal(detalle.numeroComanda, good.numeroComanda);
   assert.equal(detalle.codigoQr, codigoQrInicial);
 });
+await check("la entrega estimada es opcional al crear y se fija, cambia o quita sin alterar la versión", async () => {
+  const leer = (id) => execute(`query EntregaInspect($id:UUID!) { comanda(id:$id) { fechaEntregaEstimada actualizadoEn } }`, "EntregaInspect", { id }).then((r) => r.comanda);
+  const compromiso = "2030-01-15T21:30:00.000Z";
+  const conFecha = { ...variables(), fechaEntregaEstimada: compromiso };
+  await execute(mutation, "CrearComandaConFlujo", conFecha, "test-recepcion");
+  const creada = await leer(conFecha.id);
+  assert.equal(Date.parse(creada.fechaEntregaEstimada), Date.parse(compromiso));
+  assert.equal((await leer(good.id)).fechaEntregaEstimada, null);
+  const nueva = "2030-01-16T15:00:00.000Z";
+  await execute(mutation, "FijarEntregaEstimadaComanda", { id: conFecha.id, fechaEntregaEstimada: nueva }, "test-admin");
+  const cambiada = await leer(conFecha.id);
+  assert.equal(Date.parse(cambiada.fechaEntregaEstimada), Date.parse(nueva));
+  assert.equal(cambiada.actualizadoEn, creada.actualizadoEn);
+  await execute(mutation, "FijarEntregaEstimadaComanda", { id: conFecha.id, fechaEntregaEstimada: null }, "test-recepcion");
+  assert.equal((await leer(conFecha.id)).fechaEntregaEstimada, null);
+  for (const user of [null, "test-cliente", "test-operario", "test-inactivo", "sin-perfil"]) {
+    await assert.rejects(execute(mutation, "FijarEntregaEstimadaComanda", { id: conFecha.id, fechaEntregaEstimada: nueva }, user), `Acceso indebido: ${user}`);
+  }
+  assert.equal((await leer(conFecha.id)).fechaEntregaEstimada, null);
+  await execute(legacy, "AnularComanda", { id: conFecha.id, motivoAnulacion: "Prueba de entrega estimada" }, "test-recepcion");
+  await assert.rejects(execute(mutation, "FijarEntregaEstimadaComanda", { id: conFecha.id, fechaEntregaEstimada: nueva }, "test-admin"));
+  await assert.rejects(execute(mutation, "FijarEntregaEstimadaComanda", { id: randomUUID(), fechaEntregaEstimada: nueva }, "test-admin"));
+});
 await check("un reintento no duplica cabecera, prendas ni flujo", async () => {
   await assert.rejects(execute(mutation, "CrearComandaConFlujo", good, "test-recepcion"));
   const c = await read(good.id); assert.equal(c.comandaEtapas_on_comanda.length, 5); assert.equal(c.comandaDetalles_on_comanda.length, 1);

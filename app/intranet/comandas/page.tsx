@@ -19,14 +19,18 @@ import {
   AlertTriangle,
   CheckCircle2,
   ClipboardList,
+  CalendarClock,
 } from "lucide-react";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { PaginaHueso } from "@/components/intranet/Skeleton";
+import { CampoEntregaEstimada, ChipEntregaEstimada, ModalEntregaEstimada } from "@/components/intranet/EntregaEstimada";
+import { isoAValorLocal, validarEntregaEstimada, valorLocalAIso } from "@/lib/comandas/entrega-estimada";
 import { useUsuarioActualContext } from "@/components/intranet/AuthGuard";
 import ComandaDetalle from "@/components/intranet/ComandaDetalle";
 import ConsumoEstimado from "@/components/intranet/ia/ConsumoEstimado";
 import { leerPesoKg, repartirPeso, type ModeloComanda, type PesoPrenda } from "@/lib/ia/comanda";
 import GlassSelect from "@/components/ui/GlassSelect";
-import EncabezadoSeccion, { BOTON_ENCABEZADO } from "@/components/intranet/EncabezadoSeccion";
+import EncabezadoSeccion, { BOTON_ENCABEZADO, entradaBloque } from "@/components/intranet/EncabezadoSeccion";
 import ModalIntranet, { BOTON_MODAL_EXITO, BOTON_MODAL_PELIGRO, BOTON_MODAL_PRIMARIO, BOTON_MODAL_SECUNDARIO } from "@/components/intranet/ModalIntranet";
 import {
   PRENDA_POR_KILO, leerPrecioKg, normalizarPrendaNueva, opcionesPrendas, subtotalesPorKg, totalPorKg, type ModalidadCobro,
@@ -38,7 +42,7 @@ import {
   type Comanda as MockComanda,
 } from "@/lib/mock/comandas";
 import { normalizarEtapas, type EtapaVisible } from "@/lib/produccion/modelo";
-import { guardarComandaConFlujo, editarComandaConDetalles, type CrearComandaConFlujoVariables } from "@/lib/produccion/guardar";
+import { guardarComandaConFlujo, editarComandaConDetalles, fijarEntregaEstimada, type CrearComandaConFlujoVariables } from "@/lib/produccion/guardar";
 import { getMiComandaGuardada } from "@/src/dataconnect-generated";
 import ConfirmacionCuentaCliente, { OpcionCuentaCliente } from "@/components/intranet/ConfirmacionCuentaCliente";
 import { avisoClienteConCuenta, registrarClienteConCuenta, registrarFichaCliente } from "@/lib/clientes/cuenta";
@@ -169,6 +173,8 @@ export interface Comanda {
   fechaRecepcion: string;
   fechaRecepcionIso: string;
   fechaEntregaEstimada?: string;
+  /** Instante ISO de la entrega estimada, para editarla y calcular atrasos. */
+  fechaEntregaEstimadaIso?: string;
   etapaActual: number | null;
   etapas: EtapaVisible[];
   estado: EstadoComanda;
@@ -200,7 +206,8 @@ function presentarComanda(c: GetComandasPaginadasData["comandas"][number]): Coma
     precioKg: c.precioKg ?? undefined,
     fechaRecepcion: new Date(c.fechaRecepcion).toLocaleDateString("es-CL", { timeZone: "America/Santiago" }),
     fechaRecepcionIso: new Date(c.fechaRecepcion).toISOString().slice(0, 10),
-    fechaEntregaEstimada: c.fechaEntregaEstimada ? new Date(c.fechaEntregaEstimada).toLocaleDateString("es-CL", { timeZone: "America/Santiago" }) : undefined,
+    fechaEntregaEstimada: c.fechaEntregaEstimada ? new Date(c.fechaEntregaEstimada).toLocaleString("es-CL", { timeZone: "America/Santiago", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : undefined,
+    fechaEntregaEstimadaIso: c.fechaEntregaEstimada || undefined,
     etapaActual: null, etapas: normalizarEtapas(c.comandaEtapas_on_comanda),
     estado: (c.estado === ComandaEstado.PENDIENTE ? "Pendiente" :
       c.estado === ComandaEstado.EN_PROCESO ? "En proceso" : c.estado === ComandaEstado.FINALIZADA ? "Listo" :
@@ -226,6 +233,8 @@ type FormState = {
   precioKg: string;
   detalle: FormLinea[];
   observaciones: string;
+  /** Valor de `datetime-local`; vacío = sin entrega estimada. */
+  entregaEstimada: string;
 };
 
 const emptyForm: FormState = {
@@ -244,6 +253,7 @@ const emptyForm: FormState = {
   precioKg: "",
   detalle: [{ tipoPrenda: "", servicio: "Lavado", cantidad: 1, precioUnitario: 1000, detalle: "", recibido: 0 }],
   observaciones: "",
+  entregaEstimada: "",
 };
 
 /**
@@ -362,7 +372,8 @@ export default function ComandasPage() {
   const comandas = useMemo(() => (data?.comandas ?? []).map(presentarComanda), [data]);
 
   const [detalle, setDetalle] = useState<Comanda | null>(null);
-  const [form, setForm] = useState<{ mode: "crear" } | { mode: "editar"; id: string; version: string } | null>(null);
+  const [form, setForm] = useState<{ mode: "crear" } | { mode: "editar"; id: string; version: string; entregaOriginal: string } | null>(null);
+  const [planificar, setPlanificar] = useState<Comanda | null>(null);
   const [formData, setFormData] = useState<FormState>(emptyForm);
   const [anular, setAnular] = useState<Comanda | null>(null);
   const [motivo, setMotivo] = useState("");
@@ -405,11 +416,7 @@ export default function ComandasPage() {
   const totalFiltrado = filtered.reduce((s, c) => s + valorTotal(c), 0);
 
   if (!permitido || loading) {
-    return (
-      <div className="flex h-full items-center justify-center py-24">
-        <Loader2 className="w-6 h-6 text-brand-500 animate-spin" />
-      </div>
-    );
+    return <PaginaHueso indicadores={5} etiqueta="Cargando comandas…" />;
   }
 
   const openCrear = () => {
@@ -471,10 +478,11 @@ export default function ComandasPage() {
         return { ...d, detalle: c.tipoCliente === TipoCliente.HOTEL ? hotel.observacion : d.detalle || "", recibido: Math.min(d.cantidad, hotel.recibido) };
       }),
       observaciones: c.observaciones || "",
+      entregaEstimada: isoAValorLocal(c.fechaEntregaEstimadaIso),
     });
     void cargarModeloIa();
     // Se captura `actualizadoEn` como versión para control de concurrencia optimista al editar.
-    setForm({ mode: "editar", id: c.dbId, version: c.actualizadoEn });
+    setForm({ mode: "editar", id: c.dbId, version: c.actualizadoEn, entregaOriginal: isoAValorLocal(c.fechaEntregaEstimadaIso) });
   };
 
   const guardar = async () => {
@@ -484,6 +492,14 @@ export default function ComandasPage() {
     let detalleLimpio = formData.detalle.filter((d) => d.tipoPrenda.trim());
     if (!formData.cliente.trim() || (!porKg && detalleLimpio.length === 0)) {
       setFormError("Selecciona un cliente y agrega al menos una prenda.");
+      return;
+    }
+    // Solo se valida si cambió: una comanda editada con una entrega ya vencida
+    // no debe quedar bloqueada por un dato que nadie tocó.
+    const entregaCambio = form?.mode !== "editar" || formData.entregaEstimada !== form.entregaOriginal;
+    const errorEntrega = entregaCambio ? validarEntregaEstimada(formData.entregaEstimada) : null;
+    if (errorEntrega) {
+      setFormError(errorEntrega);
       return;
     }
     if (detalleLimpio.some((d) => !Number.isInteger(d.cantidad) || d.cantidad < 1)) {
@@ -645,6 +661,7 @@ export default function ComandasPage() {
         
 
         if (!clienteId) throw new Error("El cliente seleccionado no existe en el catálogo.");
+        const entregaIso = valorLocalAIso(formData.entregaEstimada);
         const variables: CrearComandaConFlujoVariables = {
           id: identidad.id,
           numeroComanda: identidad.numero,
@@ -652,6 +669,9 @@ export default function ComandasPage() {
           empresa: formData.empresa.trim() || undefined,
           proyecto: formData.proyecto.trim() || undefined,
           observaciones: formData.observaciones.trim() || undefined,
+          // Solo se envía si hay fecha: crear sin estimación sigue funcionando
+          // aunque el conector desplegado aún no conozca esta variable.
+          ...(entregaIso ? { fechaEntregaEstimada: entregaIso } : {}),
           ...cobroComanda,
           detalles: lineasResueltas.map(({ linea: d, tipoPrendaId, tipoServicioId }, indice) => {
             const recibidoClamped = Math.min(d.cantidad, Math.max(0, Math.trunc(d.recibido)));
@@ -690,6 +710,7 @@ export default function ComandasPage() {
               };
             }),
           });
+          if (entregaCambio) await fijarEntregaEstimada(form.id, valorLocalAIso(formData.entregaEstimada));
         }
         // NFR02: la lista se refresca en segundo plano; fetchData captura sus errores.
         void refetch(true);
@@ -791,9 +812,7 @@ export default function ComandasPage() {
       />
 
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
+        {...entradaBloque(1)}
         className="grid grid-cols-2 lg:grid-cols-5 gap-3"
       >
         {ESTADOS.map((e, i) => {
@@ -806,12 +825,10 @@ export default function ComandasPage() {
               aria-pressed={seleccionado}
               aria-label={`Filtrar por ${e}: ${stateCounts[e]} comandas`}
               onClick={() => alternarEstado(e)}
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.1 + i * 0.05 }}
-              whileHover={{ y: -3, transition: { duration: 0.18 } }}
-              whileTap={{ scale: 0.97 }}
-              className={`glass-panel relative rounded-2xl p-4 text-left shadow-sm transition-all dark:shadow-none ${seleccionado ? "border-brand-500/60 bg-brand-500/10 ring-2 ring-brand-500/25" : "hover:border-brand-500/30"}`}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.16, delay: Math.min(0.03 + i * 0.02, 0.1) }}
+              className={`glass-panel press lift relative rounded-2xl p-4 text-left shadow-sm dark:shadow-none ${seleccionado ? "border-brand-500/60 bg-brand-500/10 ring-2 ring-brand-500/25" : "hover:border-brand-500/30"}`}
             >
               {seleccionado && <span className="absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-brand-500 text-white"><Check className="h-3 w-3" /></span>}
               <p className={`text-2xl font-display font-extrabold ${sc.text}`}>
@@ -824,9 +841,7 @@ export default function ComandasPage() {
       </motion.div>
 
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.2 }}
+        {...entradaBloque(2)}
         className="glass-panel rounded-2xl p-4 space-y-3 shadow-sm dark:shadow-none"
       >
         <div className="flex flex-wrap gap-2">
@@ -882,9 +897,7 @@ export default function ComandasPage() {
       </motion.div>
 
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.25 }}
+        {...entradaBloque(3)}
         className="glass-panel rounded-2xl overflow-hidden shadow-sm dark:shadow-none"
       >
         <div className="overflow-x-auto">
@@ -905,10 +918,10 @@ export default function ComandasPage() {
                   return (
                     <motion.tr
                       key={c.id}
-                      initial={{ opacity: 0, x: -8 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: 8 }}
-                      transition={{ duration: 0.18 }}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0, transition: { duration: 0.08 } }}
+                      transition={{ duration: 0.12 }}
                       className="border-b border-stone-100 dark:border-white/5 last:border-0 hover:bg-stone-50 dark:hover:bg-white/2 transition-colors group cursor-pointer"
                       onClick={() => setDetalle(c)}
                     >
@@ -919,7 +932,10 @@ export default function ComandasPage() {
                       </td>
                       <td className="px-4 py-3 text-stone-500 dark:text-stone-400">{c.servicio}</td>
                       <td className="px-4 py-3 text-stone-500 dark:text-stone-400 text-center">{prendasTotales(c)}</td>
-                      <td className="px-4 py-3 text-stone-400 dark:text-stone-500 whitespace-nowrap">{c.fechaRecepcion}</td>
+                      <td className="px-4 py-3 text-stone-400 dark:text-stone-500 whitespace-nowrap">
+                        <p>{c.fechaRecepcion}</p>
+                        <ChipEntregaEstimada iso={c.fechaEntregaEstimadaIso} activa={c.estado !== "Entregado" && c.estado !== "Anulado"} />
+                      </td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-1 rounded-full ${sc.bg} ${sc.text}`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${sc.dot}`} />
@@ -935,6 +951,11 @@ export default function ComandasPage() {
                           {c.estado === "Pendiente" && (
                             <button onClick={() => openEditar(c)} className="p-1.5 rounded-lg text-stone-400 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-brand-500/10 transition-colors" title="Editar">
                               <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {c.estado !== "Anulado" && c.estado !== "Entregado" && (
+                            <button onClick={() => setPlanificar(c)} className="p-1.5 rounded-lg text-stone-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-500/10 transition-colors" title="Entrega estimada" aria-label={`Entrega estimada de ${c.id}`}>
+                              <CalendarClock className="w-3.5 h-3.5" />
                             </button>
                           )}
                           {c.estado !== "Anulado" && c.estado !== "Entregado" && (
@@ -980,7 +1001,7 @@ export default function ComandasPage() {
 
       <AnimatePresence>
         {notice && (
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} role="status" className="fixed bottom-5 right-5 z-[120] max-w-sm rounded-2xl bg-green-600 px-4 py-3 text-sm font-bold text-white shadow-xl">
+          <motion.div initial={{ opacity: 0, y: 12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, transition: { duration: 0.12 } }} transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }} role="status" className="fixed bottom-5 right-5 z-[120] max-w-sm rounded-2xl bg-green-600 px-4 py-3 text-sm font-bold text-white shadow-xl">
             {notice}
           </motion.div>
         )}
@@ -1298,6 +1319,12 @@ export default function ComandasPage() {
                   prendas={pesosPorPrenda(formData.detalle, formData.pesoKg, catData?.tipoPrendas ?? [])}
                 />
 
+                <CampoEntregaEstimada
+                  valor={formData.entregaEstimada}
+                  onChange={(entregaEstimada) => setFormData((prev) => ({ ...prev, entregaEstimada }))}
+                  disabled={isSubmitting}
+                />
+
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Observaciones</label>
                   <textarea value={formData.observaciones} onChange={(e) => setFormData({ ...formData, observaciones: e.target.value })} rows={3} placeholder="Observaciones generales de recepción..." className="w-full resize-none rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-800 focus:border-brand-500 focus:outline-none dark:border-white/10 dark:bg-stone-800 dark:text-stone-200" />
@@ -1306,6 +1333,22 @@ export default function ComandasPage() {
                 {nuevoCliente && registrarCuenta && <ConfirmacionCuentaCliente marcada={clienteInformado} onChange={setClienteInformado} disabled={isSubmitting} />}
               </div>
           </ModalIntranet>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {planificar && (
+          <ModalEntregaEstimada
+            numero={planificar.id}
+            isoActual={planificar.fechaEntregaEstimadaIso}
+            onCerrar={() => setPlanificar(null)}
+            onGuardar={async (iso) => {
+              await fijarEntregaEstimada(planificar.dbId, iso);
+              setPlanificar(null);
+              setNotice(iso ? `Entrega estimada de ${planificar.id} actualizada.` : `Se quitó la entrega estimada de ${planificar.id}.`);
+              void refetch(true);
+            }}
+          />
         )}
       </AnimatePresence>
 
