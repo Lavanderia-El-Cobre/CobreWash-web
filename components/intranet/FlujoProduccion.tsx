@@ -25,9 +25,9 @@ export default function FlujoProduccion({ etapas, puedeCompletar = false, comple
 
   return (
     <motion.section
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
       className="rounded-3xl border border-stone-200/80 bg-stone-50/80 p-4 sm:p-5 dark:border-white/10 dark:bg-black/20"
     >
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -43,11 +43,10 @@ export default function FlujoProduccion({ etapas, puedeCompletar = false, comple
           return (
             <li key={etapa.id} className="contents">
               <motion.div
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.05 }}
-                whileHover={{ y: -2, transition: { duration: 0.18 } }}
-                className={`relative min-w-[96px] flex-1 snap-start rounded-2xl border px-2 py-4 text-center transition-all sm:px-3 ${
+                transition={{ duration: 0.16, delay: Math.min(index * 0.025, 0.12) }}
+                className={`lift relative min-w-[96px] flex-1 snap-start rounded-2xl border px-2 py-4 text-center sm:px-3 ${
                   completada
                     ? "border-green-500/20 bg-green-500/10"
                     : activa
@@ -65,7 +64,7 @@ export default function FlujoProduccion({ etapas, puedeCompletar = false, comple
                   {completada ? "Completada" : activa ? "Etapa actual" : "Pendiente"}
                 </span>
                 {!completada && etapa.asignadoA && <span className="mt-1 block truncate text-[9px] font-semibold text-brand-600 dark:text-brand-400">{etapa.asignadoA}</span>}
-                {activa && <motion.span initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} className="absolute inset-x-5 bottom-0 h-0.5 rounded-full bg-brand-500" />}
+                {activa && <motion.span initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.24, delay: 0.08, ease: [0.23, 1, 0.32, 1] }} className="absolute inset-x-5 bottom-0 h-0.5 rounded-full bg-brand-500" />}
               </motion.div>
               {index < etapas.length - 1 && <ArrowRight aria-hidden="true" className="mt-9 h-4 w-4 shrink-0 text-stone-300 dark:text-stone-700" />}
             </li>
@@ -99,17 +98,15 @@ export default function FlujoProduccion({ etapas, puedeCompletar = false, comple
             <p className="text-xs text-stone-500">Etapa actual</p>
             <p className="text-sm font-bold text-stone-900 dark:text-white">{actual.orden}. {actual.nombre}</p>
           </div>
-          <motion.button
+          <button
             type="button"
-            whileHover={completando ? undefined : { y: -2 }}
-            whileTap={completando ? undefined : { scale: 0.97 }}
             disabled={completando}
             onClick={() => onCompletar(actual)}
-            className="flex items-center gap-2 rounded-xl bg-gradient-brand px-4 py-2.5 text-sm font-bold text-white shadow-premium transition-all hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
+            className="press lift flex items-center gap-2 rounded-xl bg-gradient-brand px-4 py-2.5 text-sm font-bold text-white shadow-premium hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
           >
             {completando ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
             {completando ? "Completando..." : "Completar etapa"}
-          </motion.button>
+          </button>
         </div>
       )}
     </motion.section>

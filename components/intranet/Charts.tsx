@@ -28,14 +28,11 @@ export function BarChart({
       {data.map((val, i) => (
         <div key={i} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
           <motion.div
-            className="w-full rounded-t-md"
-            style={{ backgroundColor: color }}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{
-              height: `${(val / maxVal) * 100}%`,
-              opacity: 0.55 + (i / data.length) * 0.45,
-            }}
-            transition={{ delay: i * 0.06, duration: 0.55, ease: "easeOut" }}
+            className="w-full origin-bottom rounded-t-md transition-[height] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+            style={{ backgroundColor: color, height: `${(val / maxVal) * 100}%` }}
+            initial={{ scaleY: 0, opacity: 0 }}
+            animate={{ scaleY: 1, opacity: 0.55 + (i / data.length) * 0.45 }}
+            transition={{ delay: Math.min(i * 0.025, 0.15), duration: 0.32, ease: [0.23, 1, 0.32, 1] }}
           />
           <span className="text-[10px] text-stone-500 dark:text-stone-500 font-medium text-center leading-tight">
             {labels[i]}
@@ -81,11 +78,11 @@ export function HBarChart({
           </div>
           <div className="h-2 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
             <motion.div
-              className="h-full rounded-full"
-              style={{ backgroundColor: color }}
-              initial={{ width: 0 }}
-              animate={{ width: `${(item.value / maxVal) * 100}%` }}
-              transition={{ delay: 0.15 + i * 0.08, duration: 0.7, ease: "easeOut" }}
+              className="h-full origin-left rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+              style={{ backgroundColor: color, width: `${(item.value / maxVal) * 100}%` }}
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{ delay: Math.min(0.04 + i * 0.03, 0.16), duration: 0.36, ease: [0.23, 1, 0.32, 1] }}
             />
           </div>
         </div>
@@ -153,7 +150,7 @@ export function DonutChart({
               strokeDashoffset={-a.offset}
               initial={{ strokeDasharray: `0 ${circumference}` }}
               animate={{ strokeDasharray: `${a.arc} ${circumference}` }}
-              transition={{ duration: 0.9, delay: 0.3 + i * 0.2, ease: "easeOut" }}
+              transition={{ duration: 0.45, delay: Math.min(0.05 + i * 0.06, 0.25), ease: [0.23, 1, 0.32, 1] }}
             />
           ))}
         </svg>

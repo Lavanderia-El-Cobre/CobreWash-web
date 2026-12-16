@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, History, Loader2, RefreshCw, Search, Settings, UserRoundPen } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { ListaHueso, PaginaHueso, ZonaCarga } from "@/components/intranet/Skeleton";
 import { useUsuarioActualContext } from "@/components/intranet/AuthGuard";
 import FlujoProduccion from "@/components/intranet/FlujoProduccion";
 import EncabezadoSeccion, { BOTON_ENCABEZADO, BOTON_ENCABEZADO_SECUNDARIO } from "@/components/intranet/EncabezadoSeccion";
@@ -33,7 +34,7 @@ const inputStyle = "mt-1.5 w-full rounded-xl border border-stone-200/80 bg-stone
  * Envuelve el contenido en `<Suspense>` por requisito de `useSearchParams` en Next.js.
  */
 export default function SeguimientoPage() {
-  return <Suspense fallback={<div className="flex justify-center py-24"><Loader2 className="h-6 w-6 animate-spin" /></div>}><SeguimientoRuta /></Suspense>;
+  return <Suspense fallback={<PaginaHueso variante="lista" etiqueta="Cargando seguimiento…" />}><SeguimientoRuta /></Suspense>;
 }
 function SeguimientoRuta() {
   const params = useSearchParams();
@@ -167,7 +168,7 @@ function SeguimientoContenido({ buscarInicial, comandaInicial }: { buscarInicial
     } catch { setError("No se pudo reasignar el operario. La etapa pudo haber sido completada."); }
     finally { operacion.current = false; setBusy(null); }
   }
-  if (!permitido) return <div className="flex justify-center py-24"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+  if (!permitido) return <PaginaHueso variante="lista" etiqueta="Cargando seguimiento…" />;
   const total = data?.total[0]?._count ?? 0;
   const paginas = Math.max(1, Math.ceil(total / PAGE_SIZE));
   return <div className="min-h-screen space-y-6 p-4 text-stone-900 sm:p-6 dark:text-stone-100">
@@ -181,36 +182,36 @@ function SeguimientoContenido({ buscarInicial, comandaInicial }: { buscarInicial
       </>}
     />
     <AnimatePresence mode="popLayout">
-      {error && <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">{error}</motion.div>}
-      {notice && <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status" className="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700 dark:border-green-500/20 dark:bg-green-500/10 dark:text-green-300">{notice}</motion.div>}
+      {error && <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">{error}</motion.div>}
+      {notice && <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status" className="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700 dark:border-green-500/20 dark:bg-green-500/10 dark:text-green-300">{notice}</motion.div>}
     </AnimatePresence>
     {!loading && catalogo.length !== 5 && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">Falta configurar el catálogo de las cinco etapas de producción. Contacta a administración.</p>}
-    {admin && configuracion && <motion.section initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="glass-panel space-y-3 rounded-2xl p-5">
+    {admin && configuracion && <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass-panel space-y-3 rounded-2xl p-5">
       <h2 className="font-bold">Etapas del flujo</h2>
       <p className="text-sm text-stone-500">La secuencia es Recepción, Lavado, Secado, Planchado y Entrega. Puedes ajustar sus nombres, descripciones y tiempos. Las comandas asociadas conservan su configuración.</p>
       <Link href="/intranet/configuracion" className="inline-block text-sm font-bold text-brand-600 dark:text-brand-400">Los límites automáticos se ajustan en Configuración → Límites de etapas.</Link>
       {catalogo.map((etapa) => <div key={etapa.id} className="flex items-center justify-between gap-3 rounded-xl bg-stone-50 p-3 dark:bg-white/5"><span className="text-sm">{etapa.orden}. {etapa.nombre}<span className="ml-2 text-xs text-stone-500">{limiteEtapaMin(etapa.orden, etapa.tiempoEstimadoMin)} min</span></span><button onClick={() => { setError(""); setEditar({ ...etapa, tiempoEstimadoMin: limiteEtapaMin(etapa.orden, etapa.tiempoEstimadoMin) }); }} className="text-sm font-bold text-brand-600 dark:text-brand-400">Editar</button></div>)}
     </motion.section>}
     <label className="relative block max-w-md"><span className="sr-only">Buscar comanda o cliente</span><Search className="absolute left-3 top-3 h-4 w-4 text-stone-400" /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Buscar comanda o cliente..." className="w-full rounded-2xl border border-stone-200/70 bg-white/70 py-2.5 pl-9 pr-3 text-sm backdrop-blur-sm transition-colors focus:border-brand-500/40 focus:outline-none dark:border-white/5 dark:bg-white/5" /></label>
-    {loading ? <div role="status" className="flex justify-center gap-2 py-12"><Loader2 className="h-5 w-5 animate-spin" />Cargando producción...</div> : <div className="space-y-3">
+    {loading ? <ZonaCarga etiqueta="Cargando producción…"><ListaHueso elementos={4} /></ZonaCarga> : <div className="space-y-3">
       {data?.comandas.map((c, index) => {
         const etapas = normalizarEtapas(c.comandaEtapas_on_comanda);
         const alerta = admin ? alertas.find((a) => a.comandaId === c.id) : null;
-        return <motion.article key={c.id} layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.04 }} whileHover={{ y: -2 }} className="glass-panel rounded-2xl p-5 transition-colors hover:border-brand-500/30 dark:hover:border-brand-500/20">
+        return <motion.article key={c.id} layout="position" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, delay: Math.min(index * 0.02, 0.1), layout: { duration: 0.18, ease: [0.23, 1, 0.32, 1] } }} className="glass-panel rounded-2xl p-5 transition-colors hover:border-brand-500/30 dark:hover:border-brand-500/20">
           <button onClick={() => setExpanded(expanded === c.id ? null : c.id)} aria-expanded={expanded === c.id} className="flex w-full flex-wrap items-center justify-between gap-3 text-left">
             <span><span className="block font-bold">{c.numeroComanda}</span><span className="text-sm text-stone-500">{c.cliente.nombre} · {(c.comandaDetalles_on_comanda ?? []).reduce((s, d) => s + d.cantidad, 0)} prendas</span></span>
             <span className="flex flex-wrap gap-2">{alerta && <span className="rounded-full bg-red-500/10 px-3 py-1 text-xs font-bold text-red-600 dark:text-red-300">Retraso · +{formatearDuracion(alerta.excedidoMin)}</span>}<span className="rounded-full bg-brand-500/10 px-3 py-1 text-xs font-bold text-brand-600 dark:text-brand-400">{!etapas.length ? "Sin flujo asociado" : estadoEtapa(etapas)}</span></span>
           </button>
           <AnimatePresence initial={false}>
-            {expanded === c.id && <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden">
+            {expanded === c.id && <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }} className="overflow-hidden">
               <div className="mt-5 space-y-4 border-t border-stone-100 pt-4 dark:border-white/5">
                 <p className="text-xs text-stone-500">Ingreso: {new Date(c.fechaRecepcion).toLocaleString("es-CL")}</p>
                 {alerta && <p className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300"><strong>{alerta.etapa}: tiempo excedido.</strong> Límite {formatearDuracion(alerta.esperadoMin)}; atraso {formatearDuracion(alerta.excedidoMin)}. Revisa el avance o asigna un operario.</p>}
                 <FlujoProduccion etapas={etapas} puedeCompletar={puedeCompletar} completando={busy === c.id} onCompletar={(etapa) => void completar(c.id, etapa)} />
                 {admin && etapas.some((etapa) => etapa.estado !== "COMPLETADA") && <button onClick={() => { setError(""); setReasignacion({ comandaId: c.id, numero: c.numeroComanda, etapaId: etapas.find((etapa) => etapa.estado !== "COMPLETADA")?.id ?? "", etapas, operarioId: "", motivo: "" }); }} className="flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm font-bold text-brand-700 dark:border-brand-500/20 dark:bg-brand-500/10 dark:text-brand-300"><UserRoundPen className="h-4 w-4" />Asignar operario</button>}
                 {admin && (c.reasignacionOperarios_on_comanda?.length ?? 0) > 0 && <details className="rounded-xl border border-stone-200 p-3 text-xs dark:border-white/10"><summary className="flex cursor-pointer items-center gap-2 font-bold"><History className="h-4 w-4" />Historial de asignaciones ({c.reasignacionOperarios_on_comanda?.length ?? 0})</summary><div className="mt-3 space-y-2">{c.reasignacionOperarios_on_comanda?.map((r) => <p key={r.id} className="text-stone-500"><strong>{r.etapa.nombre}:</strong> {r.operarioAnterior ? `${r.operarioAnterior.nombre} ${r.operarioAnterior.apellido ?? ""}`.trim() : "Sin asignar"} → {`${r.operarioNuevo.nombre} ${r.operarioNuevo.apellido ?? ""}`.trim()} · {new Date(r.fecha).toLocaleString("es-CL")}{r.motivo ? ` · ${r.motivo}` : ""}</p>)}</div></details>}
-                {puedeReportarIncidencia && <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.97 }} onClick={() => { setErrorIncidencia(""); setIncidencia({ id: c.id, numero: c.numeroComanda, cliente: c.cliente.nombre }); }} className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700 transition-colors hover:bg-red-100 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/15"><AlertTriangle className="h-4 w-4" />Reportar incidencia</motion.button>}
-                {!etapas.length && c.estado === "PENDIENTE" && puedeAsociar && <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.97 }} disabled={busy != null || catalogo.length !== 5} onClick={() => void asociar(c.id)} className="rounded-xl bg-gradient-brand px-4 py-2.5 text-sm font-bold text-white shadow-premium transition-all hover:shadow-lg disabled:opacity-50">{busy === c.id ? "Asociando..." : "Asociar flujo de producción"}</motion.button>}
+                {puedeReportarIncidencia && <button onClick={() => { setErrorIncidencia(""); setIncidencia({ id: c.id, numero: c.numeroComanda, cliente: c.cliente.nombre }); }} className="press flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700 hover:bg-red-100 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300 dark:hover:bg-red-500/15"><AlertTriangle className="h-4 w-4" />Reportar incidencia</button>}
+                {!etapas.length && c.estado === "PENDIENTE" && puedeAsociar && <button disabled={busy != null || catalogo.length !== 5} onClick={() => void asociar(c.id)} className="press rounded-xl bg-gradient-brand px-4 py-2.5 text-sm font-bold text-white shadow-premium hover:shadow-lg disabled:opacity-50">{busy === c.id ? "Asociando..." : "Asociar flujo de producción"}</button>}
                 {!etapas.length && c.estado !== "PENDIENTE" && <p className="text-xs text-stone-500">Comanda anterior sin registro de etapas. Su estado se conserva.</p>}
               </div>
             </motion.div>}

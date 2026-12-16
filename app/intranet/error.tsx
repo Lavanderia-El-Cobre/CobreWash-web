@@ -37,7 +37,7 @@ export default function IntranetError({
       </p>
       <button
         onClick={() => reset()}
-        className="mt-6 flex items-center gap-2 rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-bold text-white shadow-premium transition-all hover:shadow-lg"
+        className="mt-6 flex items-center gap-2 rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-bold text-white shadow-premium press hover:shadow-lg"
       >
         <RefreshCw className="h-4 w-4" />
         Reintentar

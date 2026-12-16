@@ -23,7 +23,7 @@ export function AvisoFlotante({ aviso }: { aviso: Aviso | null }) {
     <AnimatePresence>
       {aviso && (
         <motion.div
-          initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+          initial={{ opacity: 0, y: -8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
           role={aviso.tipo === "error" ? "alert" : "status"} aria-live="polite"
           className={`fixed right-5 top-5 z-[120] max-w-sm rounded-2xl border px-4 py-3 text-sm font-semibold shadow-xl ${estiloAviso[aviso.tipo]}`}
         >
@@ -39,7 +39,7 @@ export const claseCampo =
   "w-full rounded-xl border border-stone-200/80 bg-stone-50/70 px-4 py-3 text-sm text-stone-800 placeholder-stone-400 outline-none focus:border-brand-500 dark:border-white/10 dark:bg-stone-800/80 dark:text-stone-200 dark:placeholder-stone-500 transition-all disabled:opacity-60";
 export const claseEtiqueta = "text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400";
 export const claseBotonPrincipal =
-  "flex items-center justify-center gap-2 rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-bold text-white shadow-premium transition-all hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
+  "flex items-center justify-center gap-2 rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-bold text-white shadow-premium press hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
 export const claseBotonSecundario =
   "flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-stone-500 transition-colors hover:bg-stone-100 dark:hover:bg-white/5 disabled:opacity-50 cursor-pointer";
 

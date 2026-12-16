@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Building2, Mail, MapPin, Package, Pencil, Phone, Plus, Loader2, Search, User } from "lucide-react";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { PaginaHueso } from "@/components/intranet/Skeleton";
 import { dataConnect } from "@/lib/firebase/client";
 import { formatRut, isValidRut } from "@/lib/validators";
 import { normalizarTelefono, validarTelefono } from "@/lib/telefonos";
@@ -231,12 +232,12 @@ export default function ClientesPage() {
   };
 
   if (!permitido || loading) {
-    return <div className="flex h-full items-center justify-center py-24"><Loader2 className="h-6 w-6 animate-spin text-brand-500" /></div>;
+    return <PaginaHueso variante="tarjetas" etiqueta="Cargando clientes…" />;
   }
 
   return (
     <div className="min-h-screen space-y-6 p-4 text-stone-900 dark:text-stone-100 sm:p-6">
-      {notice && <div className="fixed right-5 top-20 z-[120] rounded-xl bg-stone-900 px-4 py-3 text-sm font-semibold text-white shadow-xl dark:bg-white dark:text-stone-900">{notice}</div>}
+      {notice && <div className="skeleton-entrada fixed right-5 top-20 z-[120] rounded-xl bg-stone-900 px-4 py-3 text-sm font-semibold text-white shadow-xl dark:bg-white dark:text-stone-900">{notice}</div>}
 
       <EncabezadoSeccion
         antetitulo="Comercial · Fichas de clientes"
@@ -254,9 +255,9 @@ export default function ClientesPage() {
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
       </div>
 
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {filtered.map((cliente, i) => (
-          <motion.article key={cliente.id} initial={{ opacity: 0, scale: 0.96, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ delay: Math.min(i * 0.04, 0.3) }} className="glass-panel rounded-2xl p-5 transition-colors hover:border-brand-500/30">
+          <motion.article key={cliente.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, delay: Math.min(i * 0.02, 0.1) }} className="glass-panel rounded-2xl p-5 hover:border-brand-500/30">
             <div className="mb-3 flex items-center gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-brand text-white">
                 {cliente.tipoCliente === TipoCliente.HOTEL ? <Building2 className="h-5 w-5" /> : <User className="h-5 w-5" />}
@@ -282,7 +283,7 @@ export default function ClientesPage() {
           </motion.article>
         ))}
         {filtered.length === 0 && <div className="col-span-full py-16 text-center text-sm text-stone-400">No se encontraron clientes.</div>}
-      </motion.div>
+      </div>
 
       <AnimatePresence>
       {form && <ModalIntranet

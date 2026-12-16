@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Loader2, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { ListaHueso, PaginaHueso, ZonaCarga } from "@/components/intranet/Skeleton";
 import EncabezadoSeccion, { BOTON_ENCABEZADO_SECUNDARIO } from "@/components/intranet/EncabezadoSeccion";
 import GlassSelect from "@/components/ui/GlassSelect";
 import { dataConnect } from "@/lib/firebase/client";
@@ -44,7 +45,7 @@ export default function SolicitudesPage() {
   }, [estado, pagina, permitido]);
   const invalidar = useCallback(() => { version.current++; }, []);
   useEffect(() => { const timer = setTimeout(() => { setDatos(null); void cargar(); }, 0); return () => { clearTimeout(timer); invalidar(); }; }, [cargar, invalidar]);
-  if (!permitido) return <div className="flex justify-center py-24"><Loader2 className="h-6 w-6 animate-spin text-brand-500" /></div>;
+  if (!permitido) return <PaginaHueso variante="lista" etiqueta="Cargando solicitudes…" />;
   const total = datos?.total[0]?._count ?? 0;
   return <div className="min-h-screen space-y-6 p-4 text-stone-900 sm:p-6 dark:text-stone-100">
     <EncabezadoSeccion
@@ -55,9 +56,9 @@ export default function SolicitudesPage() {
     />
     <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4"><div className="w-full sm:w-56"><GlassSelect ariaLabel="Estado" value={estado ?? ""} onChange={v => { setPagina(0); setEstado((v || null) as SolicitudContactoEstado | null); }} options={[{ value: "", label: "Todas" }, ...Object.entries(etiquetas).map(([value, label]) => ({ value, label }))]} /></div><span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700 dark:bg-brand-500/10 dark:text-brand-400">{total} solicitudes</span></div>
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
-    {cargando && <p role="status" className="flex items-center gap-2 text-sm text-stone-500"><Loader2 className="h-4 w-4 animate-spin" />Cargando solicitudes…</p>}
+    {cargando && <ZonaCarga etiqueta="Cargando solicitudes…"><ListaHueso elementos={4} /></ZonaCarga>}
     {!cargando && datos?.solicitudContactos.length === 0 && <p className="glass-panel rounded-2xl px-6 py-12 text-center text-sm text-stone-500">No hay solicitudes en este estado.</p>}
-    <div className="space-y-3">{datos?.solicitudContactos.map((s, i) => <motion.article key={s.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.04, 0.3) }} className="glass-panel space-y-3 rounded-2xl p-5">
+    <div className="space-y-3">{datos?.solicitudContactos.map((s, i) => <motion.article key={s.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, delay: Math.min(i * 0.02, 0.1) }} className="glass-panel space-y-3 rounded-2xl p-5">
       <div className="flex flex-wrap justify-between gap-3"><h2 className="font-bold">{s.nombre}</h2><span className="text-xs text-stone-500">{fechaSeguimiento(s.creadoEn)}</span></div>
       <p className="text-sm">Servicio: {s.servicio}</p><p className="whitespace-pre-wrap break-words text-sm">{s.mensaje}</p>
       <div className="flex flex-wrap gap-4 text-sm"><a className="text-brand-600 underline" href={`mailto:${encodeURIComponent(s.email)}`}>{s.email}</a>{s.telefono && <a className="text-brand-600 underline" href={`tel:${s.telefono.replace(/[^+\d]/g, "")}`}>{s.telefono}</a>}</div>

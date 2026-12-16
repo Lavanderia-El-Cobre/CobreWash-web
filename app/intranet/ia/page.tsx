@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Database, FlaskConical, Gauge, History, Loader2, Table2 } from "lucide-react";
+import { Database, FlaskConical, Gauge, History, Table2 } from "lucide-react";
 import { QueryFetchPolicy } from "firebase/data-connect";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { PaginaHueso } from "@/components/intranet/Skeleton";
 import DatosIa from "@/components/intranet/ia/DatosIa";
 import HistorialIa from "@/components/intranet/ia/HistorialIa";
 import ResumenIa from "@/components/intranet/ia/ResumenIa";
@@ -88,7 +89,7 @@ export default function ModuloIaPage() {
   };
 
   if (!permitido || (!panel && !error)) {
-    return <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-7 w-7 animate-spin text-brand-500" /></div>;
+    return <PaginaHueso variante="panel" indicadores={4} etiqueta="Cargando inteligencia de producción…" />;
   }
 
   return (

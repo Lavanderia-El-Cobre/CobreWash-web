@@ -1,10 +1,11 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, History, Loader2 } from "lucide-react";
+import { ChevronDown, History } from "lucide-react";
 import { QueryFetchPolicy } from "firebase/data-connect";
 import { dataConnect } from "@/lib/firebase/client";
 import { registrarError } from "@/lib/registro-seguro";
+import { ListaHueso, PanelHueso, ZonaCarga } from "@/components/intranet/Skeleton";
 import { leerDetalleAjuste } from "@/lib/ia/recalculo";
 import { getHistorialAjustesIa, type GetHistorialAjustesIaData } from "@/src/dataconnect-generated";
 import GraficoLineas, { COLORES_SERIE } from "./GraficoLineas";
@@ -49,7 +50,7 @@ export default function HistorialIa({ revision }: { revision: string }) {
       </div>
     );
   }
-  if (!datos) return <div className="flex justify-center p-10"><Loader2 className="h-6 w-6 animate-spin text-brand-500" /></div>;
+  if (!datos) return <ZonaCarga etiqueta="Cargando historial de ajustes…" className="space-y-4"><PanelHueso /><ListaHueso elementos={3} /></ZonaCarga>;
 
   const total = datos.total[0]?._count ?? 0;
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));

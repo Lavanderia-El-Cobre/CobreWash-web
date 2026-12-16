@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { registrarError } from "@/lib/registro-seguro";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { ListaHueso, PanelHueso, ZonaCarga } from "@/components/intranet/Skeleton";
 import EncabezadoSeccion from "@/components/intranet/EncabezadoSeccion";
 import { useUsuarioActualContext } from "@/components/intranet/AuthGuard";
 import FotoEvidencia from "@/components/intranet/FotoEvidencia";
@@ -264,7 +265,7 @@ export default function RepartoPage() {
       {errorCarga && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-500/20 dark:bg-stone-900 dark:text-red-300">{errorCarga}</p>}
 
       {cargando && !panel ? (
-        <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-brand-500" /></div>
+        <ZonaCarga etiqueta="Cargando reparto…" className="space-y-4"><PanelHueso alto="h-40" /><ListaHueso elementos={3} /></ZonaCarga>
       ) : panel && (
         <>
           {enCurso ? (

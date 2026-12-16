@@ -2,8 +2,9 @@
 
 import { useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Megaphone, Plus, Loader2, Clock } from "lucide-react";
+import { Megaphone, Plus, Clock } from "lucide-react";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { ListaHueso, PaginaHueso, ZonaCarga } from "@/components/intranet/Skeleton";
 import { useUsuarioActualContext } from "@/components/intranet/AuthGuard";
 import GlassSelect from "@/components/ui/GlassSelect";
 import EncabezadoSeccion, { BOTON_ENCABEZADO } from "@/components/intranet/EncabezadoSeccion";
@@ -72,9 +73,7 @@ export default function ComunicacionPage() {
 
   if (!permitido) {
     return (
-      <div className="flex h-full items-center justify-center py-24">
-        <Loader2 className="w-6 h-6 text-brand-500 animate-spin" />
-      </div>
+      <PaginaHueso variante="lista" etiqueta="Cargando comunicación…" />
     );
   }
 
@@ -102,7 +101,7 @@ export default function ComunicacionPage() {
           <button onClick={() => void recargar()} className="mt-2 font-bold cursor-pointer">Reintentar</button>
         </div>
       )}
-      {cargando && <p role="status" className="flex items-center gap-2 text-sm text-stone-500"><Loader2 className="w-4 h-4 animate-spin" /> Cargando avisos…</p>}
+      {cargando && <ZonaCarga etiqueta="Cargando avisos…"><ListaHueso elementos={3} /></ZonaCarga>}
       {!cargando && !error && avisos.length === 0 && (
         <p className="rounded-2xl border border-stone-200 dark:border-white/10 p-8 text-center text-sm text-stone-500">No hay avisos publicados.</p>
       )}
@@ -110,9 +109,9 @@ export default function ComunicacionPage() {
         {avisos.map((a, i) => (
           <motion.div
             key={a.id}
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.05 }}
+            transition={{ duration: 0.16, delay: Math.min(i * 0.02, 0.1) }}
             className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-white/5 rounded-2xl p-5 shadow-sm dark:shadow-none"
           >
             <div className="flex items-start gap-4">

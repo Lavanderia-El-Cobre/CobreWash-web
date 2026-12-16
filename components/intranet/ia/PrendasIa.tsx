@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Pencil, Shirt } from "lucide-react";
+import { Pencil, Shirt } from "lucide-react";
 import { QueryFetchPolicy } from "firebase/data-connect";
 import { dataConnect } from "@/lib/firebase/client";
 import { registrarError } from "@/lib/registro-seguro";
+import { Hueso, ZonaCarga } from "@/components/intranet/Skeleton";
 import { formatoCantidad } from "@/lib/ia/comanda";
 import { desglosarPorPrenda, type DesglosePrenda } from "@/lib/ia/prediccion";
 import { describirFactor, FACTOR_PRENDA_MAX, FACTOR_PRENDA_MIN, factorValido } from "@/lib/ia/prendas";
@@ -121,7 +122,7 @@ export default function PrendasIa({ panel, avisar, onCambioDatos }: {
           <button type="button" onClick={() => void cargar()} className="ml-2 font-bold text-brand-600 hover:underline">Reintentar</button>
         </p>
       ) : !datos ? (
-        <p className="flex items-center gap-2 text-sm text-stone-400"><Loader2 className="h-4 w-4 animate-spin" />Cargando…</p>
+        <ZonaCarga etiqueta="Cargando consumo por prenda…" className="space-y-2.5"><Hueso className="h-9 w-full rounded-xl" />{Array.from({ length: 5 }, (_, i) => <Hueso key={i} className="h-7 w-full" />)}</ZonaCarga>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">

@@ -206,9 +206,12 @@ function PanelModal({
     </>
   );
 
+  // Entrada 180 ms con 10 px de recorrido; la salida es más corta (120 ms):
+  // quien cierra ya decidió y no debe esperar. En móvil el panel sube desde abajo.
+  const salida = { duration: 0.12, ease: [0.23, 1, 0.32, 1] as const };
   const animacion = reducir
-    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
-    : { initial: { opacity: 0, y: 32, scale: 0.98 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, y: 24, scale: 0.98 } };
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0, transition: salida } }
+    : { initial: { opacity: 0, y: 10, scale: 0.985 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, y: 6, scale: 0.985, transition: salida } };
   const clasePanel = `modal-intranet glass-panel relative z-10 flex max-h-full w-full flex-col overflow-hidden rounded-t-3xl border border-stone-200/80 text-stone-900 shadow-2xl outline-none sm:rounded-3xl dark:border-white/10 dark:text-stone-100 ${ANCHOS[tamano]}`;
   const comunes = {
     role: rol,
@@ -216,7 +219,7 @@ function PanelModal({
     "aria-labelledby": idCabecera,
     tabIndex: -1,
     ...animacion,
-    transition: { duration: 0.22, ease: [0.16, 1, 0.3, 1] as const },
+    transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] as const },
     className: clasePanel,
   };
 
@@ -226,8 +229,8 @@ function PanelModal({
         aria-hidden
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18 }}
+        exit={{ opacity: 0, transition: { duration: 0.12 } }}
+        transition={{ duration: 0.16 }}
         onClick={() => { if (cerrarConFondo && !bloqueado) onCerrar(); }}
         className="absolute inset-0 bg-stone-900/60 backdrop-blur-sm"
       />
@@ -249,9 +252,9 @@ export const CAMPO_MODAL =
   "w-full rounded-xl border border-stone-200/80 bg-stone-50/70 px-4 py-3 text-base text-stone-800 placeholder-stone-400 outline-none transition-all focus:border-brand-500 disabled:opacity-60 sm:text-sm dark:border-white/10 dark:bg-stone-800/80 dark:text-stone-200 dark:placeholder-stone-500";
 export const ETIQUETA_MODAL = "block text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400";
 const BOTON_MODAL_BASE =
-  "flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-premium transition-all hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none";
+  "press flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-premium hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none";
 export const BOTON_MODAL_PRIMARIO = `${BOTON_MODAL_BASE} bg-gradient-brand`;
 export const BOTON_MODAL_PELIGRO = `${BOTON_MODAL_BASE} bg-red-600 hover:bg-red-700`;
 export const BOTON_MODAL_EXITO = `${BOTON_MODAL_BASE} bg-emerald-600 hover:bg-emerald-700`;
 export const BOTON_MODAL_SECUNDARIO =
-  "flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-stone-600 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none dark:text-stone-300 dark:hover:bg-white/5";
+  "press flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-stone-600 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none dark:text-stone-300 dark:hover:bg-white/5";

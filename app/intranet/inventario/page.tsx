@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { QueryFetchPolicy, subscribe } from "firebase/data-connect";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { PaginaHueso } from "@/components/intranet/Skeleton";
 import QrInsumo from "@/components/intranet/QrInsumo";
 import EncabezadoSeccion, { BOTON_ENCABEZADO, BOTON_ENCABEZADO_SECUNDARIO } from "@/components/intranet/EncabezadoSeccion";
 import ModalIntranet, { BOTON_MODAL_PELIGRO, BOTON_MODAL_PRIMARIO, BOTON_MODAL_SECUNDARIO } from "@/components/intranet/ModalIntranet";
@@ -278,12 +279,12 @@ export default function InventarioPage() {
   };
 
   if (!permitido || loading) {
-    return <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-7 w-7 animate-spin text-brand-500" /></div>;
+    return <PaginaHueso indicadores={4} etiqueta="Cargando inventario…" />;
   }
 
   return (
     <div className="min-h-screen space-y-6 p-4 text-stone-900 sm:p-6 dark:text-stone-100">
-      <AnimatePresence>{notice && <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role={notice.tipo === "error" ? "alert" : "status"} aria-live="polite" className={`fixed right-5 top-5 z-[120] max-w-sm rounded-2xl border px-4 py-3 text-sm font-semibold shadow-xl ${noticeStyle[notice.tipo]}`}>{notice.text}</motion.div>}</AnimatePresence>
+      <AnimatePresence>{notice && <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} role={notice.tipo === "error" ? "alert" : "status"} aria-live="polite" className={`fixed right-5 top-5 z-[120] max-w-sm rounded-2xl border px-4 py-3 text-sm font-semibold shadow-xl ${noticeStyle[notice.tipo]}`}>{notice.text}</motion.div>}</AnimatePresence>
 
       <EncabezadoSeccion
         antetitulo="Bodega · Inventario conectado"

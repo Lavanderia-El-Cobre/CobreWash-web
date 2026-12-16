@@ -96,10 +96,9 @@ export default function IntranetSidebar() {
         <AnimatePresence>
           {(!collapsed || isMobile) && (
             <motion.div
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -10 }}
-              transition={{ duration: 0.2 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { duration: 0.14, delay: 0.06 } }}
+              exit={{ opacity: 0, transition: { duration: 0.08 } }}
               className="overflow-hidden whitespace-nowrap"
             >
               <p className="text-stone-900 dark:text-white font-display font-extrabold text-sm tracking-tight leading-none">
@@ -126,8 +125,8 @@ export default function IntranetSidebar() {
           {(!collapsed || isMobile) && (
             <motion.p
               initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { duration: 0.14, delay: 0.06 } }}
+              exit={{ opacity: 0, transition: { duration: 0.08 } }}
               className="text-[10px] font-bold uppercase tracking-widest text-stone-400 dark:text-stone-600 px-3 pb-2 pt-2"
             >
               Menú Principal
@@ -145,7 +144,7 @@ export default function IntranetSidebar() {
               href={item.href}
               onClick={() => isMobile && setMobileOpen(false)}
               title={collapsed && !isMobile ? item.label : undefined}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 relative overflow-hidden ${
+              className={`press flex items-center gap-3 px-3 py-2.5 rounded-xl relative overflow-hidden ${
                 active
                   ? "bg-brand-500/12 text-brand-600 dark:text-brand-400"
                   : "text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-white/5 hover:text-stone-900 dark:hover:text-stone-200"
@@ -155,7 +154,7 @@ export default function IntranetSidebar() {
                 <motion.div
                   layoutId="activeTab"
                   className="absolute inset-0 bg-brand-500/10 rounded-xl border border-brand-500/20"
-                  transition={{ type: "spring", bounce: 0.2, duration: 0.35 }}
+                  transition={{ type: "spring", bounce: 0, duration: 0.25 }}
                 />
               )}
               {active && (
@@ -167,10 +166,9 @@ export default function IntranetSidebar() {
               <AnimatePresence>
                 {(!collapsed || isMobile) && (
                   <motion.span
-                    initial={{ opacity: 0, x: -5 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -5 }}
-                    transition={{ duration: 0.15 }}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1, transition: { duration: 0.14, delay: 0.06 } }}
+                    exit={{ opacity: 0, transition: { duration: 0.08 } }}
                     className="text-sm font-semibold flex-1 relative z-10 whitespace-nowrap"
                   >
                     {item.label}
@@ -180,9 +178,10 @@ export default function IntranetSidebar() {
 
               {badge !== null && badge !== undefined && (
                 <motion.span
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ type: "spring" }}
+                  key={badge}
+                  initial={{ scale: 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: "spring", bounce: 0.35, duration: 0.3 }}
                   title={`${badge} comandas pendientes o en proceso`}
                   className={`z-10 min-w-[20px] rounded-full bg-brand-500 px-1.5 py-0.5 text-center text-[10px] font-bold text-white ${collapsed && !isMobile ? "absolute right-1 top-1" : "relative"}`}
                 >
@@ -198,9 +197,9 @@ export default function IntranetSidebar() {
       <AnimatePresence>
         {rol === "admin" && (!collapsed || isMobile) && (
           <motion.button
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: 0.14, delay: 0.06 } }}
+            exit={{ opacity: 0, transition: { duration: 0.08 } }}
             onClick={() => { router.push(alertas[0]?.href ?? "/intranet#alertas-retraso"); setMobileOpen(false); }}
             className="mx-3 mb-1 block text-left relative overflow-hidden rounded-2xl bg-white/60 dark:bg-white/5 border border-stone-200/70 dark:border-white/5 backdrop-blur-sm p-3.5 hover:border-brand-300 dark:hover:border-brand-500/25 transition-colors cursor-pointer"
             style={{ width: "calc(100% - 1.5rem)" }}
@@ -265,8 +264,8 @@ export default function IntranetSidebar() {
             {(!collapsed || isMobile) && (
               <motion.span
                 initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
+                animate={{ opacity: 1, transition: { duration: 0.14, delay: 0.06 } }}
+                exit={{ opacity: 0, transition: { duration: 0.08 } }}
                 className="text-sm font-semibold whitespace-nowrap"
               >
                 Cerrar Sesión
@@ -281,13 +280,15 @@ export default function IntranetSidebar() {
   return (
     <>
       <motion.aside
+        initial={false}
         animate={{ width: collapsed ? 72 : 248 }}
-        transition={{ duration: 0.25, ease: "easeInOut" }}
+        transition={{ duration: 0.2, ease: [0.77, 0, 0.175, 1] }}
         className="relative hidden lg:flex flex-col glass-shell border-r border-stone-200/70 dark:border-white/5 h-screen sticky top-0 shrink-0 z-40"
       >
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="absolute -right-3.5 top-[4.5rem] z-10 bg-white dark:bg-stone-800 border border-stone-200 dark:border-white/10 rounded-full p-1 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-stone-700 transition-all shadow-lg"
+          aria-label={collapsed ? "Expandir menú" : "Contraer menú"}
+          className="press absolute -right-3.5 top-[4.5rem] z-10 bg-white dark:bg-stone-800 border border-stone-200 dark:border-white/10 rounded-full p-1 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-stone-700 transition-all shadow-lg"
         >
           {collapsed ? (
             <ChevronRight className="w-3.5 h-3.5" />
@@ -319,14 +320,14 @@ export default function IntranetSidebar() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
               onClick={() => setMobileOpen(false)}
               className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
             />
             <motion.aside
-              initial={{ x: -280 }}
-              animate={{ x: 0 }}
-              exit={{ x: -280 }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
+              initial={{ x: "-100%" }}
+              animate={{ x: 0, transition: { duration: 0.28, ease: [0.32, 0.72, 0, 1] } }}
+              exit={{ x: "-100%", transition: { duration: 0.2, ease: [0.32, 0.72, 0, 1] } }}
               className="lg:hidden fixed left-0 top-0 bottom-0 z-50 w-[260px] glass-shell border-r border-stone-200/70 dark:border-white/5 flex flex-col"
             >
               {renderSidebarContent({ isMobile: true })}

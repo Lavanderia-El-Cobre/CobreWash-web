@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
+import { ListaHueso, PaginaHueso, ZonaCarga } from "@/components/intranet/Skeleton";
 import { useUsuarioActualContext } from "@/components/intranet/AuthGuard";
 import { auth } from "@/lib/firebase/client";
-import { RefreshCw, AlertCircle, Clock3, FileText, Save, Inbox, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { RefreshCw, AlertCircle, Clock3, FileText, Save, Inbox, ChevronLeft, ChevronRight } from "lucide-react";
 import GlassSelect from "@/components/ui/GlassSelect";
 import EncabezadoSeccion, { BOTON_ENCABEZADO_SECUNDARIO } from "@/components/intranet/EncabezadoSeccion";
 import { ETIQUETAS_DERECHOS, type Derecho } from "@/lib/privacidad/modelo";
@@ -46,7 +47,7 @@ export default function GestionPrivacidadPage() {
   }, [pagina, permitido, usuarioId, respondidas]);
   const invalidar = useCallback(() => { generacion.current++; }, []);
   useEffect(() => { const timer = setTimeout(() => { setDatos(null); void cargar(); }, 0); return () => { clearTimeout(timer); invalidar(); }; }, [cargar, invalidar]);
-  if (!permitido) return <p className="flex items-center gap-2 p-6 text-sm text-stone-500"><Loader2 className="h-4 w-4 animate-spin" />Cargando…</p>;
+  if (!permitido) return <PaginaHueso variante="lista" etiqueta="Cargando solicitudes de privacidad…" />;
   return <div className="min-h-screen space-y-6 p-4 text-stone-900 sm:p-6 dark:text-stone-100">
     <EncabezadoSeccion
       antetitulo="Administración · Privacidad"
@@ -57,7 +58,7 @@ export default function GestionPrivacidadPage() {
     <div className="flex items-start gap-3 rounded-2xl border border-copper-200 bg-copper-50/80 p-4 text-xs leading-relaxed text-copper-900 dark:border-copper-500/20 dark:bg-copper-500/10 dark:text-copper-200"><AlertCircle className="mt-0.5 h-5 w-5 shrink-0" /><p>Bloqueo: atención urgente y suspensión del tratamiento afectado cuando corresponda. Esta bandeja registra la gestión; no ejecuta por sí sola bloqueos, exportaciones ni borrados. Los objetivos de 24/48 horas son internos y no amplían los plazos legales.</p></div>
     <div className="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4"><label className="flex cursor-pointer items-center gap-3 text-sm font-semibold text-stone-600 dark:text-stone-300"><input type="checkbox" className="h-4 w-4 accent-brand-600" checked={respondidas} onChange={e => { setRespondidas(e.target.checked); setPagina(0); }} />Ver respondidas</label><span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700 dark:bg-brand-500/10 dark:text-brand-400">{datos?.total[0]?._count ?? 0} solicitudes</span></div>
     {error && <p role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300"><AlertCircle className="h-4 w-4 shrink-0" />{error}</p>}
-    {ocupado && !datos && <p role="status" className="flex items-center gap-2 p-4 text-sm text-stone-500"><Loader2 className="h-4 w-4 animate-spin" />Cargando solicitudes…</p>}
+    {ocupado && !datos && <ZonaCarga etiqueta="Cargando solicitudes…"><ListaHueso elementos={3} /></ZonaCarga>}
     {datos?.solicitudDerechos.map(s => <article key={`${s.id}-${s.revision}`} className="glass-panel space-y-5 rounded-2xl p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="flex items-center gap-2 font-display text-lg font-extrabold"><FileText className="h-5 w-5 text-brand-500" />{ETIQUETAS_DERECHOS[s.derecho]}</h2><span className="rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-[11px] font-bold text-brand-700 dark:border-brand-500/20 dark:bg-brand-500/10 dark:text-brand-400">{estados[s.estado] || s.estado}</span></div><p className="break-words text-sm font-semibold">{s.nombre} <span className="font-normal text-stone-500 dark:text-stone-400">· {s.email}</span></p><p className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400"><Clock3 className="h-4 w-4" />Ingreso: {new Date(s.creadoEn).toLocaleString("es-CL")} · Objetivo interno: {new Date(s.objetivoAtencion).toLocaleString("es-CL")}</p><p className="whitespace-pre-wrap break-words rounded-xl bg-stone-50/80 p-4 text-sm leading-relaxed text-stone-600 dark:bg-white/5 dark:text-stone-300">{s.detalle || "Sin detalle adicional."}</p>
       <details className="rounded-xl border border-stone-200 p-4 dark:border-white/10"><summary className="cursor-pointer text-xs font-bold text-brand-700 dark:text-brand-400">Historial de actuaciones ({s.actuacionDerechos_on_solicitud.length})</summary>{s.actuacionDerechos_on_solicitud.map(a => <div key={a.id} className="mt-4 space-y-2 border-l-2 border-brand-200 pl-4 text-xs leading-relaxed text-stone-600 dark:border-brand-500/20 dark:text-stone-400"><p>{new Date(a.creadoEn).toLocaleString("es-CL")} · {a.actor.nombre} · {estados[a.estado] || a.estado}</p><p className="whitespace-pre-wrap">{a.nota}</p><p>Verificación: {a.evidenciaIdentidad || "Pendiente"}</p><p>Envío: {a.evidenciaEnvio || "Pendiente"}</p></div>)}</details>
       {s.estado !== "RESPONDIDA" && <FormularioActuacion ocupado={ocupado} onSubmit={async e => {
