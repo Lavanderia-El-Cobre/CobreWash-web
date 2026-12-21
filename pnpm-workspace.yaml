@@ -19,7 +19,7 @@ patchedDependencies:
 overrides:
   # Patched transitive dependencies used by Firebase CLI and the test toolchain.
   basic-ftp: "^6.2.1"
-  vite: "~8.2.4"
+  vite: "~8.2.6"
   zod: "^4.6.6"
   undici: "^8.12.2"
   # Pub/Sub 5 uses W3CTraceContextPropagator, retained in the patched core API.
