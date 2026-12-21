@@ -74,7 +74,7 @@ function SeguimientoContent() {
                 { label: "Entrega estimada", value: pedido.fechaEntregaEstimada, icon: Clock3 },
                 { label: "Entrega registrada", value: pedido.fechaEntregaReal, icon: PackageCheck },
               ].map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-stone-100 bg-stone-50/70 p-4"><dt className="flex items-center gap-2 text-[11px] text-stone-500"><Icon className="h-4 w-4 text-brand-500" />{label}</dt><dd className="mt-2 text-xs font-bold text-stone-700">{value ? fechaSeguimiento(value) : "Sin registro"}</dd></div>)}</dl>
-              <AvancePedido vista={vista} estado={pedido.estado} />
+              <AvancePedido vista={vista} estado={pedido.estado} fechaRecepcion={pedido.fechaRecepcion} />
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-5"><p className="text-[11px] text-stone-500">Último cambio: {fechaSeguimiento(pedido.actualizadoEn)}</p><button disabled={buscando} onClick={() => void actualizar()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-50 px-4 py-2 text-xs font-bold text-brand-700 disabled:opacity-50"><RefreshCw className={buscando ? "h-4 w-4 animate-spin" : "h-4 w-4"} />Actualizar pedido</button></div>
               <p className="text-[11px] text-stone-400">Se actualiza en tiempo real mientras esta pantalla está visible.</p>
             </section>

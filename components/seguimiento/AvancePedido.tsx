@@ -25,20 +25,30 @@ export function EstadoPedido({ estado }: { estado: string }) {
 /**
  * Línea de tiempo y barra de progreso accesible (`role="progressbar"`) con el avance por etapas de una comanda.
  */
-export default function AvancePedido({ vista, estado }: { vista: ReturnType<typeof presentarPedido>; estado: string }) {
+export default function AvancePedido({ vista, estado, fechaRecepcion }: { vista: ReturnType<typeof presentarPedido>; estado: string; fechaRecepcion?: string | null }) {
   // En estados terminales ninguna etapa puede seguir activa: las `EN_PROCESO` pasan a mostrarse como interrumpidas o sin cierre.
   const terminal = ["FINALIZADA", "ENTREGADA", "ANULADA"].includes(estado);
+  // Al crear una comanda las 5 etapas nacen en `PENDIENTE`; para el cliente la etapa 1 ya está recepcionada.
+  const todasPendientes = vista.etapas.every((e) => e.estado === "PENDIENTE");
   return <section className="space-y-5" aria-label="Avance del pedido">
     <div className="flex items-center justify-between gap-3"><h3 className="font-display text-lg font-extrabold text-stone-900">El recorrido de tus prendas</h3>{vista.progreso !== null && <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">{vista.progreso}% registrado</span>}</div>
     {vista.etapas.length ? <>
       <div role="progressbar" aria-label="Etapas completadas" aria-valuenow={vista.progreso ?? 0} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-stone-100"><div className={`h-full rounded-full transition-[width] duration-500 ${estado === "ANULADA" ? "bg-stone-400" : "bg-gradient-brand"}`} style={{ width: `${vista.progreso}%` }} /></div>
       <ol>{vista.etapas.map((etapa, indice) => {
-        const completada = etapa.estado === "COMPLETADA", activa = etapa.estado === "EN_PROCESO" && !terminal;
-        const texto = completada ? "Completada" : etapa.estado === "EN_PROCESO" ? estado === "ANULADA" ? "Interrumpida" : terminal ? "Sin cierre registrado" : "En curso" : "Pendiente";
+        const enRecepcion = estado === "PENDIENTE" && indice === 0 && todasPendientes;
+        const completada = etapa.estado === "COMPLETADA", activa = !terminal && (etapa.estado === "EN_PROCESO" || enRecepcion);
+        const texto = completada
+          ? "Completada"
+          : enRecepcion
+            ? "Recepcionado"
+            : etapa.estado === "EN_PROCESO"
+              ? estado === "ANULADA" ? "Interrumpida" : terminal ? "Sin cierre registrado" : "En curso"
+              : "Pendiente";
+        const fechaEtapa = etapa.fechaCompletado ?? (enRecepcion ? fechaRecepcion : null);
         return <li key={`${etapa.orden}-${indice}`} className="relative flex gap-4 pb-6 last:pb-0">
           {indice < vista.etapas.length - 1 && <span aria-hidden="true" className={`absolute bottom-0 left-[19px] top-10 w-0.5 ${completada ? "bg-brand-200" : "bg-stone-100"}`} />}
-          <span className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${completada ? "border-brand-500 bg-gradient-brand text-white shadow-premium" : activa ? "border-brand-300 bg-brand-50 text-brand-600 ring-4 ring-brand-50/80" : "border-stone-200 bg-white text-stone-400"}`}>{completada ? <Check className="h-5 w-5" /> : activa ? <WashingMachine className="h-5 w-5" /> : indice + 1}</span>
-          <div className={`min-w-0 flex-1 rounded-2xl px-4 py-3 ${activa ? "border border-brand-100 bg-brand-50/60" : "bg-stone-50/70"}`}><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold text-stone-800">{etapa.nombre}</p><span className={`text-[11px] font-semibold ${completada || activa ? "text-brand-700" : "text-stone-500"}`}>{texto}</span></div>{etapa.fechaCompletado && <p className="mt-2 flex items-center gap-1.5 text-[11px] text-stone-500"><Clock3 className="h-3.5 w-3.5" />{fechaSeguimiento(etapa.fechaCompletado)}</p>}</div>
+          <span className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${completada ? "border-brand-500 bg-gradient-brand text-white shadow-premium" : activa ? "border-brand-300 bg-brand-50 text-brand-600 ring-4 ring-brand-50/80" : "border-stone-200 bg-white text-stone-400"}`}>{completada ? <Check className="h-5 w-5" /> : enRecepcion ? <Package className="h-5 w-5" /> : activa ? <WashingMachine className="h-5 w-5" /> : indice + 1}</span>
+          <div className={`min-w-0 flex-1 rounded-2xl px-4 py-3 ${activa ? "border border-brand-100 bg-brand-50/60" : "bg-stone-50/70"}`}><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold text-stone-800">{etapa.nombre}</p><span className={`text-[11px] font-semibold ${completada || activa ? "text-brand-700" : "text-stone-500"}`}>{texto}</span></div>{fechaEtapa && <p className="mt-2 flex items-center gap-1.5 text-[11px] text-stone-500"><Clock3 className="h-3.5 w-3.5" />{fechaSeguimiento(fechaEtapa)}</p>}</div>
         </li>;
       })}</ol>
       {terminal && vista.progreso !== 100 && <p className="text-xs leading-relaxed text-stone-500">El estado general es «{vista.estado}». Algunas etapas históricas no tienen cierre registrado.</p>}
