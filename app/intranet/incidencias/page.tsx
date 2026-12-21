@@ -9,7 +9,8 @@ import EncabezadoSeccion from "@/components/intranet/EncabezadoSeccion";
 import ModalIntranet from "@/components/intranet/ModalIntranet";
 import GlassSelect from "@/components/ui/GlassSelect";
 import { dataConnect } from "@/lib/firebase/client";
-import { actualizarEstadoIncidencia, getIncidencias, IncidenciaEstado, type GetIncidenciasData } from "@/src/dataconnect-generated";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
+import { actualizarEstadoIncidencia, getIncidencias, getIncidenciasRef, IncidenciaEstado, type GetIncidenciasData } from "@/src/dataconnect-generated";
 
 type Incidencia = GetIncidenciasData["incidenciaComandas"][number];
 
@@ -67,15 +68,25 @@ export default function IncidenciasPage() {
   }, [permitido]);
 
   useEffect(() => {
-    void Promise.resolve().then(() => cargar());
-    const refrescar = () => { if (document.visibilityState === "visible") void cargar(true); };
-    const interval = window.setInterval(refrescar, 10_000);
-    window.addEventListener("focus", refrescar);
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener("focus", refrescar);
-    };
-  }, [cargar]);
+    if (!permitido) return;
+    return suscribirConsulta(
+      () => getIncidenciasRef(dataConnect),
+      {
+        onDatos: (data) => {
+          const lista = data.incidenciaComandas ?? [];
+          setIncidencias(lista);
+          setSeleccionada((prev) => (prev ? (lista.find((item) => item.id === prev.id) ?? prev) : null));
+          setError("");
+          setLoading(false);
+        },
+        onError: () => {
+          setError("Se interrumpió la sincronización en tiempo real. Reintentando…");
+          setLoading(false);
+        },
+        respaldo: () => cargar(true),
+      },
+    );
+  }, [cargar, permitido]);
 
   const visibles = useMemo(() => {
     const termino = busqueda.trim().toLocaleLowerCase("es-CL");

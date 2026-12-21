@@ -27,9 +27,11 @@ import AdjuntarEvidencia from "@/components/intranet/AdjuntarEvidencia";
 import HojaModal, { BOTON_PRIMARIO, BOTON_SECUNDARIO, INPUT_REPARTO, LABEL_REPARTO } from "@/components/intranet/reparto/HojaModal";
 import FotosInspeccion from "@/components/intranet/reparto/FotosInspeccion";
 import { dataConnect } from "@/lib/firebase/client";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
 import {
   EstadoVehiculo,
   getPanelRepartidor,
+  getPanelRepartidorRef,
   registrarRetornoFlota,
   registrarSalidaFlota,
   type GetPanelRepartidorData,
@@ -113,17 +115,23 @@ export default function RepartoPage() {
 
   useEffect(() => {
     if (!permitido) return;
-    const inicial = window.setTimeout(() => void cargar(), 0);
-    const refrescar = () => document.visibilityState === "visible" && void cargar(true);
-    const timer = window.setInterval(refrescar, 30_000);
-    window.addEventListener("focus", refrescar);
-    document.addEventListener("visibilitychange", refrescar);
-    return () => {
-      window.clearTimeout(inicial);
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refrescar);
-      document.removeEventListener("visibilitychange", refrescar);
-    };
+    return suscribirConsulta(
+      () => getPanelRepartidorRef(dataConnect, { limit: 30 }),
+      {
+        onDatos: (data) => {
+          setDatos(data);
+          setErrorCarga("");
+          setAhora(Date.now());
+          setCargando(false);
+        },
+        onError: (error) => {
+          registrarError("Se interrumpió la sincronización en tiempo real de reparto:", error);
+          setErrorCarga("Se perdió la conexión en tiempo real. Reintentando…");
+          setCargando(false);
+        },
+        respaldo: () => cargar(true),
+      },
+    );
   }, [cargar, permitido]);
 
   useEffect(() => {

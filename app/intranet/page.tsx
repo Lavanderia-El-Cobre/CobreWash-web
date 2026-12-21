@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { AlertTriangle, CheckCircle2, Clock3, Package, RefreshCw, Search, ShieldAlert, Users } from "lucide-react";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
 import { PaginaHueso } from "@/components/intranet/Skeleton";
-import { consultarPanelProduccion } from "@/lib/produccion/consultar-panel";
+import { consultarPanelProduccion, suscribirPanelProduccion } from "@/lib/produccion/consultar-panel";
 import { ComandaEstado, type GetPanelProduccionData } from "@/src/dataconnect-generated";
 import { alertaComanda } from "@/lib/produccion/alertas";
 import { useAlertasRetraso } from "@/components/intranet/AlertasRetraso";
@@ -57,13 +57,20 @@ export default function DashboardPage() {
   }, [permitido]);
 
   useEffect(() => {
-    void Promise.resolve().then(() => cargar());
-    // Refresca cada 3 s y al recuperar foco solo si la pestaña está visible para mantener la vista sincronizada.
-    const refrescar = () => { if (document.visibilityState === "visible") void cargar(true); };
-    const interval = window.setInterval(refrescar, 3_000);
-    window.addEventListener("focus", refrescar);
-    return () => { window.clearInterval(interval); window.removeEventListener("focus", refrescar); };
-  }, [cargar]);
+    if (!permitido) return;
+    return suscribirPanelProduccion(
+      (nuevo) => {
+        setData(nuevo);
+        setAhora(Date.now());
+        setError("");
+        setLoading(false);
+      },
+      () => {
+        setError("No se pudo actualizar el panel de producción en tiempo real. Reintentando…");
+        setLoading(false);
+      },
+    );
+  }, [permitido]);
 
   const comandas = useMemo(() => data?.comandas ?? [], [data]);
   const incidencias = comandas.reduce((total, comanda) => total + (comanda.incidenciaComandas_on_comanda?.length ?? 0), 0);
@@ -87,7 +94,7 @@ export default function DashboardPage() {
   const total = pendientes + enProceso + listas;
 
   return <div className="min-h-screen space-y-6 p-4 text-stone-900 sm:p-6 dark:text-stone-100">
-    <EncabezadoSeccion antetitulo="Operaciones · Datos en tiempo real" titulo="Panel de producción" descripcion="Vista global actualizada automáticamente cada 3 segundos." acciones={<button onClick={() => void cargar()} className={BOTON_ENCABEZADO}><RefreshCw className="h-4 w-4" />Actualizar ahora</button>} />
+    <EncabezadoSeccion antetitulo="Operaciones · Datos en tiempo real" titulo="Panel de producción" descripcion="Vista global sincronizada en tiempo real con planta." acciones={<button onClick={() => void cargar()} className={BOTON_ENCABEZADO}><RefreshCw className="h-4 w-4" />Actualizar ahora</button>} />
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
 
     <section className="grid grid-cols-2 gap-3 xl:grid-cols-5">{[

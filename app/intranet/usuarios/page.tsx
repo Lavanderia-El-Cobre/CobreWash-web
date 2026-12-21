@@ -19,8 +19,10 @@ import {
 } from "lucide-react";
 import { QueryFetchPolicy } from "firebase/data-connect";
 import { dataConnect } from "@/lib/firebase/client";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
 import {
   getUsuarios,
+  getUsuariosRef,
   getRoles,
   type GetUsuariosData,
   type GetRolesData,
@@ -118,26 +120,40 @@ export default function UsuariosPage() {
   };
 
   useEffect(() => {
+    if (!permitido) return;
     let active = true;
-    Promise.all([
-      getUsuarios(dataConnect, { fetchPolicy: QueryFetchPolicy.SERVER_ONLY }),
-      getRoles(dataConnect),
-    ])
-      .then(([usuariosResult, rolesResult]) => {
-        if (!active) return;
-        setUsuarios(usuariosResult.data.usuarios);
-        setRoles(rolesResult.data.rols);
+    getRoles(dataConnect)
+      .then((rolesResult) => {
+        if (active) setRoles(rolesResult.data.rols);
       })
-      .catch(() => {
-        if (active) setUsuarios([]);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      .catch(() => {});
+
+    const cancelar = suscribirConsulta(
+      () => getUsuariosRef(dataConnect),
+      {
+        onDatos: (data) => {
+          if (!active) return;
+          setUsuarios(data.usuarios);
+          setLoading(false);
+        },
+        onError: () => {
+          if (!active) return;
+          setLoading(false);
+        },
+        respaldo: async () => {
+          const { data } = await getUsuarios(dataConnect, { fetchPolicy: QueryFetchPolicy.SERVER_ONLY });
+          if (active) {
+            setUsuarios(data.usuarios);
+            setLoading(false);
+          }
+        },
+      },
+    );
     return () => {
       active = false;
+      cancelar();
     };
-  }, []);
+  }, [permitido]);
 
   const filtered = usuarios.filter((u) => {
     const matchTab = tab === "Todos" || (tab === "Activos" && u.activo) || (tab === "Inactivos" && !u.activo);

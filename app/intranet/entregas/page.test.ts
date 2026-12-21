@@ -12,7 +12,16 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/components/intranet/useRoleGuard", () => ({ useRoleGuard: () => mocks.acceso }));
 vi.mock("@/lib/firebase/client", () => ({ dataConnect: {} }));
+vi.mock("firebase/data-connect", () => ({
+  subscribe: (ref: { dc: unknown; vars: unknown }, onNext: (res: { data: unknown }) => void, onErr?: (err: unknown) => void) => {
+    void Promise.resolve(mocks.consultar(ref.dc, ref.vars, { fetchPolicy: "SERVER_ONLY" }))
+      .then((res: { data: unknown }) => onNext(res))
+      .catch((err: unknown) => onErr?.(err));
+    return () => {};
+  },
+}));
 vi.mock("@/src/dataconnect-generated", () => ({
+  getComandasParaEntregaRef: (dc: unknown, vars: unknown) => ({ dc, vars }),
   getComandasParaEntrega: (...a: unknown[]) => mocks.consultar(...a),
   entregarComanda: (...a: unknown[]) => mocks.entregar(...a),
   reportarProblemaEntrega: (...a: unknown[]) => mocks.reportar(...a),

@@ -27,7 +27,7 @@ query GetMiConteoInventario($id: UUID!) @auth(level: USER) {
   }
 }
 
-query GetMisConteosInventario($limit: Int = 50, $offset: Int = 0) @auth(level: USER) {
+query GetMisConteosInventario($limit: Int = 50, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null") {
     activo @check(expr: "this == true")
     rol { nombre @check(expr: "this in ['admin', 'operario']") }
@@ -37,7 +37,7 @@ query GetMisConteosInventario($limit: Int = 50, $offset: Int = 0) @auth(level: U
   }
 }
 
-query GetConteosInventario($estado: EstadoConteoInventario, $limit: Int = 20, $offset: Int = 0) @auth(level: USER) {
+query GetConteosInventario($estado: EstadoConteoInventario, $limit: Int = 20, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null") {
     activo @check(expr: "this == true")
     rol { nombre @check(expr: "this == 'admin'") }

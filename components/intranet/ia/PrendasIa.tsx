@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pencil, Shirt } from "lucide-react";
 import { QueryFetchPolicy } from "firebase/data-connect";
 import { dataConnect } from "@/lib/firebase/client";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
 import { registrarError } from "@/lib/registro-seguro";
 import { Hueso, ZonaCarga } from "@/components/intranet/Skeleton";
 import { formatoCantidad } from "@/lib/ia/comanda";
@@ -11,7 +12,7 @@ import { desglosarPorPrenda, type DesglosePrenda } from "@/lib/ia/prediccion";
 import { describirFactor, FACTOR_PRENDA_MAX, FACTOR_PRENDA_MIN, factorValido } from "@/lib/ia/prendas";
 import { tasasPorInsumo } from "@/lib/ia/tasas";
 import {
-  getConsumoPrendasIa, guardarFactorPrenda, type GetConsumoPrendasIaData, type GetPanelIaData,
+  getConsumoPrendasIa, getConsumoPrendasIaRef, guardarFactorPrenda, type GetConsumoPrendasIaData, type GetPanelIaData,
 } from "@/src/dataconnect-generated";
 import { BotonGuardar, claseBotonSecundario, claseCampo, claseEtiqueta, formatoNumero, leerNumero, Modal, Tarjeta, type Avisar } from "./ui";
 
@@ -38,9 +39,14 @@ export default function PrendasIa({ panel, avisar, onCambioDatos }: {
   const [guardando, setGuardando] = useState(false);
   const [errorModal, setErrorModal] = useState<string | null>(null);
 
+  // Ventana estable redondeada a la hora para reutilizar la misma suscripción en Data Connect.
+  const [desde] = useState(() => {
+    const hora = Math.floor((Date.now() - DIAS_VENTANA * 86_400_000) / 3_600_000) * 3_600_000;
+    return new Date(hora).toISOString();
+  });
+
   const cargar = useCallback(async () => {
     try {
-      const desde = new Date(Date.now() - DIAS_VENTANA * 86_400_000).toISOString();
       const { data } = await getConsumoPrendasIa(dataConnect, { desde }, { fetchPolicy: QueryFetchPolicy.SERVER_ONLY });
       setDatos(data);
       setError(false);
@@ -48,9 +54,30 @@ export default function PrendasIa({ panel, avisar, onCambioDatos }: {
       registrarError("No se pudo cargar el consumo por prenda", e);
       setError(true);
     }
-  }, []);
+  }, [desde]);
 
-  useEffect(() => { void Promise.resolve().then(cargar); }, [cargar]);
+  useEffect(() => {
+    let activo = true;
+    const cancelar = suscribirConsulta(
+      () => getConsumoPrendasIaRef(dataConnect, { desde }),
+      {
+        onDatos: (data) => {
+          if (!activo) return;
+          setDatos(data);
+          setError(false);
+        },
+        onError: (e) => {
+          registrarError("No se pudo cargar el consumo por prenda", e);
+          if (activo) setError(true);
+        },
+        respaldo: cargar,
+      },
+    );
+    return () => {
+      activo = false;
+      cancelar();
+    };
+  }, [cargar, desde]);
 
   const filas = useMemo(() => {
     if (!datos) return [];

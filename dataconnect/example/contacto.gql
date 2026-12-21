@@ -15,7 +15,7 @@ mutation RegistrarSolicitudContacto($id: UUID!, $nombre: String!, $email: String
   solicitudContacto_insert(data: { id: $id, nombre: $nombre, email: $email, telefono: $telefono, servicio: $servicio, mensaje: $mensaje, hashContenido: $hashContenido, versionPrivacidad: $versionPrivacidad, autorizadaEn_expr: "request.time" })
 }
 
-query GetSolicitudesContacto($estado: SolicitudContactoEstado, $limit: Int = 20, $offset: Int = 0) @auth(level: USER) {
+query GetSolicitudesContacto($estado: SolicitudContactoEstado, $limit: Int = 20, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 15 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null") {
     activo @check(expr: "this == true")
     rol { nombre @check(expr: "this in ['admin', 'recepcionista']") }

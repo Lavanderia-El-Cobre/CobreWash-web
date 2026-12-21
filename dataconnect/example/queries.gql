@@ -36,7 +36,7 @@ query GetMiPerfil @auth(level: USER) {
 
 # Lista de todas las cuentas del sistema. Solo accesible para administradores
 # (verificado contra la tabla usuario/rol, no contra un claim del token).
-query GetUsuarios @auth(level: USER) {
+query GetUsuarios @auth(level: USER) @refresh(every: { seconds: 15 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol {
@@ -285,7 +285,7 @@ query GetComandasPaginadas(
   $fechaDesde: Timestamp
   $fechaHasta: Timestamp
   $fechaHastaExclusiva: Timestamp
-) @auth(level: USER) {
+) @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol {
@@ -372,7 +372,7 @@ query GetComandasPaginadas(
   anuladas: comandas(where: { estado: { eq: ANULADA } }) { _count }
 }
 
-query GetComandasActivasCount @auth(level: USER) {
+query GetComandasActivasCount @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this in ['admin', 'recepcionista']", message: "No autorizado para consultar comandas") }
@@ -381,7 +381,7 @@ query GetComandasActivasCount @auth(level: USER) {
   enProceso: comandas(where: { estado: { eq: EN_PROCESO } }) { _count }
 }
 
-query GetComandaDetalle($id: UUID!) @auth(level: USER) {
+query GetComandaDetalle($id: UUID!) @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this in ['admin', 'recepcionista']", message: "No autorizado para consultar datos comerciales de comandas") }
@@ -451,7 +451,7 @@ query GetComandaDetalle($id: UUID!) @auth(level: USER) {
   }
 }
 
-query GetCatalogosComanda @auth(level: USER) {
+query GetCatalogosComanda @auth(level: USER) @refresh(every: { seconds: 30 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this in ['admin', 'recepcionista']", message: "No autorizado para consultar clientes") }
@@ -515,7 +515,7 @@ query DiagnosticoComandas @auth(level: NO_ACCESS) {
 
 # Fichas administrativas de clientes para recepción y administración. Incluye
 # sus comandas para calcular métricas sin depender de datos mock.
-query GetFichasClientes @auth(level: USER) {
+query GetFichasClientes @auth(level: USER) @refresh(every: { seconds: 15 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol {

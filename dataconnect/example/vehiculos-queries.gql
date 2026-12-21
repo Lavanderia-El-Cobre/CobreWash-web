@@ -157,7 +157,7 @@ query GetHistorialVehiculos(
 # Sección del repartidor: vehículos activos con su disponibilidad y el último
 # kilometraje registrado, más las salidas propias con inspecciones y fotografías.
 # No expone el historial de otros repartidores, solo quién tiene hoy cada vehículo.
-query GetPanelRepartidor($limit: Int = 30) @auth(level: USER) {
+query GetPanelRepartidor($limit: Int = 30) @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol {

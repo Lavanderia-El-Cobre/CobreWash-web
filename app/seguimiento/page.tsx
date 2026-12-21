@@ -1,5 +1,5 @@
 "use client";
-// Client Component: lee parámetros de búsqueda (`?qr=`, `?codigo=`), anima resultados y mantiene polling cada 30 s.
+// Client Component: lee parámetros de búsqueda (`?qr=`, `?codigo=`), anima resultados y sincroniza en tiempo real.
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -76,7 +76,7 @@ function SeguimientoContent() {
               ].map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-stone-100 bg-stone-50/70 p-4"><dt className="flex items-center gap-2 text-[11px] text-stone-500"><Icon className="h-4 w-4 text-brand-500" />{label}</dt><dd className="mt-2 text-xs font-bold text-stone-700">{value ? fechaSeguimiento(value) : "Sin registro"}</dd></div>)}</dl>
               <AvancePedido vista={vista} estado={pedido.estado} />
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-5"><p className="text-[11px] text-stone-500">Último cambio: {fechaSeguimiento(pedido.actualizadoEn)}</p><button disabled={buscando} onClick={() => void actualizar()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-50 px-4 py-2 text-xs font-bold text-brand-700 disabled:opacity-50"><RefreshCw className={buscando ? "h-4 w-4 animate-spin" : "h-4 w-4"} />Actualizar pedido</button></div>
-              <p className="text-[11px] text-stone-400">Se actualiza cada 30 segundos mientras esta pantalla está visible.</p>
+              <p className="text-[11px] text-stone-400">Se actualiza en tiempo real mientras esta pantalla está visible.</p>
             </section>
             <aside className="min-w-0 space-y-5"><QrPedido codigoQr={pedido.codigoQr} numeroComanda={pedido.numeroComanda} /><div className="rounded-3xl border border-brand-200/70 bg-gradient-to-br from-brand-50 to-copper-50 p-6"><ShieldCheck className="h-6 w-6 text-brand-600" /><h3 className="mt-4 font-display text-lg font-extrabold">Todo tu historial, en un lugar</h3><p className="mt-2 text-xs leading-relaxed text-stone-600">En tu cuenta puedes revisar pedidos activos, anteriores, prendas y montos. El acceso requiere iniciar sesión.</p><Link href="/cuenta" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-brand-700">Mis pedidos e historial<ArrowRight className="h-4 w-4" /></Link></div></aside>
           </motion.div>}

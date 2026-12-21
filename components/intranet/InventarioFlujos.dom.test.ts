@@ -4,10 +4,20 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ conteos: vi.fn(), aprobar: vi.fn(), rechazar: vi.fn(), historial: vi.fn() }));
 vi.mock("@/lib/firebase/client", () => ({ dataConnect: {} }));
+vi.mock("firebase/data-connect", () => ({
+  subscribe: (ref: { fn: typeof api.conteos; dc: unknown; vars: unknown }, onNext: (res: { data: unknown }) => void, onErr?: (err: unknown) => void) => {
+    void Promise.resolve(ref.fn(ref.dc, ref.vars, { fetchPolicy: "SERVER_ONLY" }))
+      .then((res: { data: unknown }) => onNext(res))
+      .catch((err: unknown) => onErr?.(err));
+    return () => {};
+  },
+}));
 vi.mock("@/src/dataconnect-generated", () => ({
   EstadoConteoInventario: { PENDIENTE: "PENDIENTE", APROBADO: "APROBADO", RECHAZADO: "RECHAZADO" },
   TipoMovimiento: { ENTRADA: "ENTRADA", SALIDA: "SALIDA" },
+  getConteosInventarioRef: (dc: unknown, vars: unknown) => ({ fn: api.conteos, dc, vars }),
   getConteosInventario: api.conteos, aprobarConteoInventario: api.aprobar, rechazarConteoInventario: api.rechazar,
+  getHistorialInventarioRef: (dc: unknown, vars: unknown) => ({ fn: api.historial, dc, vars }),
   getHistorialInventario: api.historial,
 }));
 import ConteosInventario from "./ConteosInventario";

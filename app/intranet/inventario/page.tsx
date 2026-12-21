@@ -9,7 +9,8 @@ import {
   Loader2, Pencil, Plus, Power, RotateCcw,
   QrCode as QrIcon, Search, XCircle,
 } from "lucide-react";
-import { QueryFetchPolicy, subscribe } from "firebase/data-connect";
+import { QueryFetchPolicy } from "firebase/data-connect";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
 import { PaginaHueso } from "@/components/intranet/Skeleton";
 import QrInsumo from "@/components/intranet/QrInsumo";
@@ -134,28 +135,20 @@ export default function InventarioPage() {
     }
   }, [aplicarDatos]);
 
-  // Suscripción en tiempo real a Data Connect con respaldo de recarga ante corte, foco o regreso de pestaña.
+  // Suscripción en tiempo real a Data Connect con reconexión automática y respaldo al volver a la pestaña.
   useEffect(() => {
     if (!permitido) return;
-    const query = getStockInventarioRef(dataConnect);
-    const cancelar = subscribe(
-      query,
-      (result) => aplicarDatos(result.data),
-      (error) => {
-        registrarError("Se interrumpió la actualización del inventario:", error);
-        setNotice({ text: "Se perdió la actualización en tiempo real. Reintentando…", tipo: "warning" });
-        void cargarInventario(true);
+    return suscribirConsulta(
+      () => getStockInventarioRef(dataConnect),
+      {
+        onDatos: aplicarDatos,
+        onError: (error) => {
+          registrarError("Se interrumpió la actualización del inventario:", error);
+          setNotice({ text: "Se perdió la actualización en tiempo real. Reintentando…", tipo: "warning" });
+        },
+        respaldo: () => cargarInventario(true),
       },
     );
-    const refrescar = () => void cargarInventario(true);
-    const alVolver = () => document.visibilityState === "visible" && refrescar();
-    window.addEventListener("focus", refrescar);
-    document.addEventListener("visibilitychange", alVolver);
-    return () => {
-      cancelar();
-      window.removeEventListener("focus", refrescar);
-      document.removeEventListener("visibilitychange", alVolver);
-    };
   }, [aplicarDatos, cargarInventario, permitido]);
 
   useEffect(() => {

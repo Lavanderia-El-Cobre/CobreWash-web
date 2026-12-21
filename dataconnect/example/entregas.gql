@@ -1,7 +1,7 @@
 # Sección de entregas del repartidor: comandas listas para entregar (FINALIZADA,
 # con la etapa de entrega pendiente) y las entregas que registró la misma cuenta.
 # Solo expone los datos de contacto que se necesitan en terreno.
-query GetComandasParaEntrega($limit: Int = 50, $offset: Int = 0) @auth(level: USER) {
+query GetComandasParaEntrega($limit: Int = 50, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol {

@@ -1,4 +1,4 @@
-query GetEtapasProduccion @auth(level: USER) {
+query GetEtapasProduccion @auth(level: USER) @refresh(every: { seconds: 30 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this in ['admin', 'recepcionista', 'operario']", message: "Acceso reservado al personal") }
@@ -8,7 +8,7 @@ query GetEtapasProduccion @auth(level: USER) {
 
 # El operario consulta la cola de producción. La asignación de trabajo es RF23;
 # el responsable que reporta cada avance se consulta como parte de RF24.
-query GetSeguimientoProduccion($limit: Int = 20, $offset: Int = 0, $buscar: String = "") @auth(level: USER) {
+query GetSeguimientoProduccion($limit: Int = 20, $offset: Int = 0, $buscar: String = "") @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this in ['admin', 'recepcionista', 'operario']", message: "Acceso reservado al personal") }
@@ -49,7 +49,7 @@ query GetSeguimientoProduccion($limit: Int = 20, $offset: Int = 0, $buscar: Stri
 }
 
 # Panel real de administración: estado global y cola completa de producción.
-query GetPanelProduccion($limit: Int = 100, $offset: Int = 0) @auth(level: USER) {
+query GetPanelProduccion($limit: Int = 100, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this == 'admin'", message: "Solo administración puede ver el panel productivo") }
@@ -73,7 +73,7 @@ query GetPanelProduccion($limit: Int = 100, $offset: Int = 0) @auth(level: USER)
 
 # Cola mínima paginada para detectar retrasos desde cualquier sección de la
 # intranet. No depende de los filtros ni del límite del panel de producción.
-query GetComandasParaAlertas($limit: Int = 100, $offset: Int = 0) @auth(level: USER) {
+query GetComandasParaAlertas($limit: Int = 100, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 15 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this == 'admin'", message: "Solo administración puede consultar alertas de retraso") }
@@ -88,7 +88,7 @@ query GetComandasParaAlertas($limit: Int = 100, $offset: Int = 0) @auth(level: U
   }
 }
 
-query GetIncidencias @auth(level: USER) {
+query GetIncidencias @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this in ['admin', 'recepcionista']", message: "No autorizado para consultar incidencias") }

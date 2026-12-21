@@ -1,22 +1,19 @@
 "use client";
-// Requiere hooks de React y eventos de ventana/documento para refresco periódico en cliente.
+// Requiere hooks de React y suscripción en tiempo real en cliente.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { consultarAvisos } from "./consultar";
-
-type Resultado = Awaited<ReturnType<typeof consultarAvisos>>;
+import { consultarAvisos, suscribirAvisos, type ResultadoAvisos } from "./consultar";
 
 /**
- * Carga y mantiene actualizados los avisos internos paginados del usuario actual.
- * Refresca automáticamente cada 30 s y al recuperar foco o visibilidad de la pestaña,
- * descartando respuestas fuera de orden cuando cambian la página o el usuario.
+ * Carga y mantiene actualizados en tiempo real los avisos internos paginados del usuario actual.
+ * Descarta respuestas fuera de orden cuando cambian la página, el rol o el usuario.
  */
 export function useAvisos(usuarioId: string | undefined, rol: string | undefined, habilitado: boolean, pagina: number) {
-  const [resultado, setResultado] = useState<{ clave: string; data: Resultado } | null>(null);
+  const [resultado, setResultado] = useState<{ clave: string; data: ResultadoAvisos } | null>(null);
   const [fallo, setFallo] = useState<{ clave: string; mensaje: string } | null>(null);
   // Contador monotónico para ignorar respuestas lentas de una consulta anterior.
   const secuencia = useRef(0);
-  // Evita apilar refrescos silenciosos si la consulta previa aún no termina.
+  // Evita apilar refrescos manuales si la consulta previa aún no termina.
   const enCurso = useRef(false);
   const clave = `${usuarioId}:${rol}:${pagina}`;
 
@@ -38,24 +35,28 @@ export function useAvisos(usuarioId: string | undefined, rol: string | undefined
   }, [clave, habilitado, pagina, rol, usuarioId]);
 
   useEffect(() => {
+    if (!habilitado || !usuarioId || !rol) return;
     const solicitudes = secuencia;
-    // Se difiere un tick para no disparar actualizaciones síncronas dentro del efecto inicial.
-    const timer = window.setTimeout(() => void cargar(), 0);
-    const refrescar = () => {
-      if (document.visibilityState === "visible") void cargar(true);
-    };
-    const intervalo = window.setInterval(refrescar, 30_000);
-    window.addEventListener("focus", refrescar);
-    document.addEventListener("visibilitychange", refrescar);
+    const version = ++solicitudes.current;
+    const cancelar = suscribirAvisos(
+      rol,
+      pagina,
+      (data) => {
+        if (version !== solicitudes.current) return;
+        setResultado({ clave, data });
+        setFallo(null);
+      },
+      () => {
+        if (version !== solicitudes.current) return;
+        setFallo({ clave, mensaje: "No se pudieron cargar los avisos. Revisa tu conexión y vuelve a intentar." });
+      },
+    );
     return () => {
-      window.clearTimeout(timer);
-      window.clearInterval(intervalo);
-      window.removeEventListener("focus", refrescar);
-      document.removeEventListener("visibilitychange", refrescar);
       solicitudes.current++;
       enCurso.current = false;
+      cancelar();
     };
-  }, [cargar]);
+  }, [clave, habilitado, pagina, rol, usuarioId]);
 
   // Solo expone datos o error que correspondan a la clave activa (usuario/rol/página).
   const datos = habilitado && resultado?.clave === clave ? resultado.data : null;

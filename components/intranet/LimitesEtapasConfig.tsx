@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock3, Loader2, RotateCcw, Save } from "lucide-react";
 import { dataConnect } from "@/lib/firebase/client";
-import { configurarLimitesEtapas, getEtapasProduccion } from "@/src/dataconnect-generated";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
+import { configurarLimitesEtapas, getEtapasProduccion, getEtapasProduccionRef, type GetEtapasProduccionData } from "@/src/dataconnect-generated";
 import { convertirLimiteMin, limiteEtapaMin, LIMITES_ETAPAS } from "@/lib/produccion/limites";
 import GlassSelect from "@/components/ui/GlassSelect";
 
@@ -28,30 +29,59 @@ export default function LimitesEtapasConfig() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
+  const modificadoRef = useRef(false);
+
+  const aplicarEtapas = useCallback((etapas: GetEtapasProduccionData["etapaProduccions"], forzar = false) => {
+    // La mutación espera las 5 etapas fijas en orden 1..5; si falta alguna se bloquea la edición.
+    if (etapas.length !== 5 || etapas.some((e, i) => e.orden !== i + 1)) {
+      setDisponible(false);
+      setError("No se pudieron cargar los límites. Comprueba la conexión y que existan las cinco etapas de producción.");
+      setCargando(false);
+      return;
+    }
+    if (forzar || !modificadoRef.current) {
+      setLimites(etapas.map((e) => presentar(e.nombre, limiteEtapaMin(e.orden, e.tiempoEstimadoMin)!)));
+    }
+    setDisponible(true);
+    setError("");
+    setCargando(false);
+  }, []);
+
   useEffect(() => {
     let vigente = true;
     const cargar = async () => {
-      setCargando(true); setDisponible(false); setError("");
       try {
         const res = await getEtapasProduccion(dataConnect, { fetchPolicy: "SERVER_ONLY" });
-        const etapas = res.data.etapaProduccions;
-        // La mutación espera las 5 etapas fijas en orden 1..5; si falta alguna se bloquea la edición.
-        if (etapas.length !== 5 || etapas.some((e, i) => e.orden !== i + 1)) throw new Error("Catálogo incompleto");
-        if (vigente) {
-          setLimites(etapas.map((e) => presentar(e.nombre, limiteEtapaMin(e.orden, e.tiempoEstimadoMin)!)));
-          setDisponible(true);
-        }
+        if (vigente) aplicarEtapas(res.data.etapaProduccions);
       } catch {
-        if (vigente) setError("No se pudieron cargar los límites. Comprueba la conexión y que existan las cinco etapas de producción.");
-      } finally { if (vigente) setCargando(false); }
+        if (vigente) {
+          setDisponible(false);
+          setError("No se pudieron cargar los límites. Comprueba la conexión y que existan las cinco etapas de producción.");
+          setCargando(false);
+        }
+      }
     };
-    void cargar();
-    return () => { vigente = false; };
-  }, [revision]);
+    const cancelar = suscribirConsulta(
+      () => getEtapasProduccionRef(dataConnect),
+      {
+        onDatos: (data) => { if (vigente) aplicarEtapas(data.etapaProduccions); },
+        onError: () => {
+          if (vigente) {
+            setDisponible(false);
+            setError("No se pudieron cargar los límites. Comprueba la conexión y que existan las cinco etapas de producción.");
+            setCargando(false);
+          }
+        },
+        respaldo: cargar,
+      },
+    );
+    return () => { vigente = false; cancelar(); };
+  }, [aplicarEtapas, revision]);
 
   const minutos = limites.map((l) => convertirLimiteMin(l.valor, l.unidad));
   const valido = minutos.every((m) => m != null);
   function modificar(index: number, cambios: Partial<Limite>) {
+    modificadoRef.current = true;
     setLimites((prev) => prev.map((l, i) => i === index ? { ...l, ...cambios } : l)); setNotice("");
   }
   async function guardar(event: React.FormEvent) {
@@ -60,6 +90,7 @@ export default function LimitesEtapasConfig() {
     setGuardando(true); setError(""); setNotice("");
     try {
       await configurarLimitesEtapas(dataConnect, { recepcion: minutos[0]!, lavado: minutos[1]!, secado: minutos[2]!, planchado: minutos[3]!, entrega: minutos[4]! });
+      modificadoRef.current = false;
       setNotice("Límites guardados. Se aplicarán a los nuevos flujos; las comandas existentes conservan sus tiempos.");
     } catch { setError("No se pudieron guardar los límites. Reintenta; no se guardan cambios parciales."); }
     finally { setGuardando(false); }
@@ -74,7 +105,7 @@ export default function LimitesEtapasConfig() {
         <div className="flex items-center gap-2"><input id={`limite-${i}`} required type="number" min={l.unidad === "horas" ? 1 / 60 : 1} max={l.unidad === "horas" ? 720 : 43_200} step={l.unidad === "horas" ? "any" : 1} value={l.valor} onChange={(e) => modificar(i, { valor: e.target.value })} className="w-24 rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-500 dark:border-white/10 dark:bg-stone-900" /><div className="w-32"><GlassSelect ariaLabel={`Unidad de ${l.nombre}`} value={l.unidad} disabled={guardando || !disponible} options={[{ value: "minutos", label: "Minutos" }, { value: "horas", label: "Horas" }]} onChange={(v) => { const unidad = v as Limite["unidad"]; const m = convertirLimiteMin(l.valor, l.unidad); modificar(i, { unidad, valor: m == null ? l.valor : String(unidad === "horas" ? m / 60 : m) }); }} /></div></div>
       </div>)}
     </fieldset>}
-    <div className="rounded-xl border border-brand-200 bg-brand-50/60 p-4 text-xs leading-relaxed text-stone-600 dark:border-brand-500/20 dark:bg-brand-500/5 dark:text-stone-400">Recepción se cuenta desde el ingreso de la comanda. Las demás etapas comienzan al completar la anterior. Se cuentan horas continuas, incluidas noches y fines de semana. Entrega incluye la espera de retiro del cliente. Las alertas se actualizan cada 30 segundos mientras la intranet esté visible.</div>
+    <div className="rounded-xl border border-brand-200 bg-brand-50/60 p-4 text-xs leading-relaxed text-stone-600 dark:border-brand-500/20 dark:bg-brand-500/5 dark:text-stone-400">Recepción se cuenta desde el ingreso de la comanda. Las demás etapas comienzan al completar la anterior. Se cuentan horas continuas, incluidas noches y fines de semana. Entrega incluye la espera de retiro del cliente. Las alertas se actualizan en tiempo real mientras la intranet esté visible.</div>
     {!valido && !cargando && <p role="alert" className="text-xs text-red-600">Usa tiempos equivalentes a minutos enteros, entre 1 minuto y 30 días.</p>}
     <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={guardando || cargando || !disponible} onClick={() => { setLimites(limites.map((l, i) => presentar(l.nombre, LIMITES_ETAPAS[i].minutos))); setNotice(""); }} className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-stone-500 hover:bg-stone-100 disabled:opacity-50 dark:hover:bg-white/5"><RotateCcw className="h-4 w-4" />Usar valores iniciales</button><button disabled={guardando || cargando || !disponible || !valido} className="flex items-center gap-2 rounded-xl bg-gradient-brand px-5 py-2.5 text-sm font-bold text-white shadow-premium disabled:opacity-50">{guardando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{guardando ? "Guardando…" : "Guardar límites"}</button></div>
   </form>;

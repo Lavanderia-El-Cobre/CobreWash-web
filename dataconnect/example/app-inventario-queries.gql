@@ -1,5 +1,5 @@
 # Consulta operativa: no concede permisos para editar inventario ni ver bitácoras ajenas.
-query GetInsumosOperario($limit: Int = 50, $offset: Int = 0) @auth(level: USER) {
+query GetInsumosOperario($limit: Int = 50, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this in ['admin', 'operario']", message: "Acceso reservado a administración y operarios") }

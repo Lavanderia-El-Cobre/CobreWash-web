@@ -1,6 +1,7 @@
 # Contratos nuevos: no modificar GetComandaPorQr, usado por clientes anteriores.
 query GetSeguimientoPublicoPorQr($codigoQr: UUID!)
-  @auth(level: PUBLIC, insecureReason: "Seguimiento por código impreso: solo estado, fechas, servicios y etapas, sin datos personales") {
+  @auth(level: PUBLIC, insecureReason: "Seguimiento por código impreso: solo estado, fechas, servicios y etapas, sin datos personales")
+  @refresh(every: { seconds: 15 }) {
   comanda(first: { where: { codigoQr: { eq: $codigoQr } } }) {
     codigoQr numeroComanda estado fechaRecepcion fechaEntregaEstimada fechaEntregaReal actualizadoEn
     comandaDetalles_on_comanda { tipoServicio { nombre } }
@@ -12,7 +13,8 @@ query GetSeguimientoPublicoPorQr($codigoQr: UUID!)
 }
 
 query GetSeguimientoPublicoPorNumero($numeroComanda: String!)
-  @auth(level: PUBLIC, insecureReason: "Consulta por número público: solo estado, fechas, servicios y etapas, sin datos personales") {
+  @auth(level: PUBLIC, insecureReason: "Consulta por número público: solo estado, fechas, servicios y etapas, sin datos personales")
+  @refresh(every: { seconds: 15 }) {
   comanda(first: { where: { numeroComanda: { pattern: { like: $numeroComanda, ignoreCase: true } } } })
     @check(expr: "vars.numeroComanda.matches('^[A-Za-z0-9-]{1,20}$')", message: "Número de comanda inválido") {
     codigoQr numeroComanda estado fechaRecepcion fechaEntregaEstimada fechaEntregaReal actualizadoEn

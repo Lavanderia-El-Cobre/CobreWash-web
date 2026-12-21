@@ -16,7 +16,7 @@ query GetHistorialInventario(
   $fechaHastaExclusiva: Timestamp
   $limit: Int = 20
   $offset: Int = 0
-) @auth(level: USER) {
+) @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null") {
     activo @check(expr: "this == true")
     rol { nombre @check(expr: "this == 'admin'") }

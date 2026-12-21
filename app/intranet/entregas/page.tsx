@@ -22,7 +22,8 @@ import EncabezadoSeccion from "@/components/intranet/EncabezadoSeccion";
 import GlassSelect from "@/components/ui/GlassSelect";
 import HojaModal, { BOTON_PRIMARIO, BOTON_SECUNDARIO, INPUT_REPARTO, LABEL_REPARTO } from "@/components/intranet/reparto/HojaModal";
 import { dataConnect } from "@/lib/firebase/client";
-import { entregarComanda, getComandasParaEntrega, reportarProblemaEntrega } from "@/src/dataconnect-generated";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
+import { entregarComanda, getComandasParaEntrega, getComandasParaEntregaRef, reportarProblemaEntrega } from "@/src/dataconnect-generated";
 import { formatearFechaHoraVehiculo } from "@/lib/vehiculos/flota";
 import {
   DETALLE_ENTREGA_MAXIMO,
@@ -66,20 +67,18 @@ export default function EntregasPage() {
   const [formError, setFormError] = useState("");
   const [aviso, setAviso] = useState("");
   const [ahora, setAhora] = useState(() => Date.now());
+  const [totalPaginas, setTotalPaginas] = useState(1);
   const solicitud = useRef(0);
-  // Mantiene cuántas páginas acumulativas están visibles para conservarlas durante los refrescos automáticos.
-  const paginas = useRef(1);
 
-  const cargar = useCallback(async (silencioso = false, totalPaginas = paginas.current) => {
+  const cargar = useCallback(async (silencioso = false, paginasObjetivo = totalPaginas) => {
     const actual = ++solicitud.current;
     if (!silencioso) setCargando(true);
     try {
-      const { data } = await getComandasParaEntrega(dataConnect, { limit: POR_PAGINA * totalPaginas, offset: 0 }, { fetchPolicy: "SERVER_ONLY" });
+      const { data } = await getComandasParaEntrega(dataConnect, { limit: POR_PAGINA * paginasObjetivo, offset: 0 }, { fetchPolicy: "SERVER_ONLY" });
       if (actual !== solicitud.current) return;
-      paginas.current = totalPaginas;
       setComandas(data.comandas);
       setMisEntregas(data.misEntregas);
-      setHayMas(data.comandas.length === POR_PAGINA * totalPaginas);
+      setHayMas(data.comandas.length === POR_PAGINA * paginasObjetivo);
       setErrorCarga("");
       setAhora(Date.now());
     } catch (error) {
@@ -88,22 +87,30 @@ export default function EntregasPage() {
     } finally {
       if (actual === solicitud.current) setCargando(false);
     }
-  }, []);
+  }, [totalPaginas]);
 
   useEffect(() => {
     if (!permitido) return;
-    const inicial = window.setTimeout(() => void cargar(), 0);
-    const refrescar = () => document.visibilityState === "visible" && void cargar(true);
-    const timer = window.setInterval(refrescar, 30_000);
-    window.addEventListener("focus", refrescar);
-    document.addEventListener("visibilitychange", refrescar);
-    return () => {
-      window.clearTimeout(inicial);
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refrescar);
-      document.removeEventListener("visibilitychange", refrescar);
-    };
-  }, [cargar, permitido]);
+    return suscribirConsulta(
+      () => getComandasParaEntregaRef(dataConnect, { limit: POR_PAGINA * totalPaginas, offset: 0 }),
+      {
+        onDatos: (data) => {
+          setComandas(data.comandas);
+          setMisEntregas(data.misEntregas);
+          setHayMas(data.comandas.length === POR_PAGINA * totalPaginas);
+          setErrorCarga("");
+          setAhora(Date.now());
+          setCargando(false);
+        },
+        onError: (error) => {
+          registrarError("Se interrumpió la sincronización en tiempo real de entregas:", error);
+          setErrorCarga("Se perdió la conexión en tiempo real. Reintentando…");
+          setCargando(false);
+        },
+        respaldo: () => cargar(true),
+      },
+    );
+  }, [cargar, permitido, totalPaginas]);
 
   useEffect(() => {
     if (!aviso) return;
@@ -212,7 +219,7 @@ export default function EntregasPage() {
             </ul>
           )}
           {hayMas && (
-            <button type="button" disabled={cargando} onClick={() => void cargar(false, paginas.current + 1)} className={`${BOTON_SECUNDARIO} w-full border border-stone-200/80 dark:border-white/10`}>
+            <button type="button" disabled={cargando} onClick={() => setTotalPaginas((p) => p + 1)} className={`${BOTON_SECUNDARIO} w-full border border-stone-200/80 dark:border-white/10`}>
               {cargando && <Loader2 className="h-4 w-4 animate-spin" />} Cargar más comandas
             </button>
           )}

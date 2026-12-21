@@ -1,6 +1,6 @@
 # Los filtros se aplican antes de agregar. Los campos no agregados definen
 # la agrupación nativa, preservando la identidad aunque se repitan nombres.
-query GetReporteVolumen($desde: Timestamp!, $hasta: Timestamp!, $clienteId: UUID, $empresa: String, $limit: Int = 500, $offset: Int = 0) @auth(level: USER) {
+query GetReporteVolumen($desde: Timestamp!, $hasta: Timestamp!, $clienteId: UUID, $empresa: String, $limit: Int = 500, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 30 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this == 'admin'", message: "Solo administración puede consultar reportes") }
@@ -21,7 +21,7 @@ query GetReporteVolumen($desde: Timestamp!, $hasta: Timestamp!, $clienteId: UUID
   }
 }
 
-query GetReporteCuentas($desde: Timestamp!, $hasta: Timestamp!, $clienteId: UUID, $empresa: String, $limit: Int = 500, $offset: Int = 0) @auth(level: USER) {
+query GetReporteCuentas($desde: Timestamp!, $hasta: Timestamp!, $clienteId: UUID, $empresa: String, $limit: Int = 500, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 30 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this == 'admin'", message: "Solo administración puede consultar reportes") }
@@ -38,7 +38,7 @@ query GetReporteCuentas($desde: Timestamp!, $hasta: Timestamp!, $clienteId: UUID
   }
 }
 
-query GetDetalleReporteCuentas($desde: Timestamp!, $hasta: Timestamp!, $clienteId: UUID, $empresa: String, $limit: Int = 500, $offset: Int = 0) @auth(level: USER) {
+query GetDetalleReporteCuentas($desde: Timestamp!, $hasta: Timestamp!, $clienteId: UUID, $empresa: String, $limit: Int = 500, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 30 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this == 'admin'", message: "Solo administración puede consultar reportes") }
@@ -50,7 +50,7 @@ query GetDetalleReporteCuentas($desde: Timestamp!, $hasta: Timestamp!, $clienteI
   }
 }
 
-query GetFiltrosReportes($limit: Int = 500, $offset: Int = 0) @auth(level: USER) {
+query GetFiltrosReportes($limit: Int = 500, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 30 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this == 'admin'", message: "Solo administración puede consultar reportes") }
@@ -60,7 +60,7 @@ query GetFiltrosReportes($limit: Int = 500, $offset: Int = 0) @auth(level: USER)
   servicios: tipoServicios(orderBy: [{ nombre: ASC }, { id: ASC }], limit: $limit, offset: $offset) { id nombre }
 }
 
-query GetReporteServicios($desde: Timestamp!, $hasta: Timestamp!, $clienteId: UUID, $empresa: String, $servicioId: UUID, $limit: Int = 500, $offset: Int = 0) @auth(level: USER) {
+query GetReporteServicios($desde: Timestamp!, $hasta: Timestamp!, $clienteId: UUID, $empresa: String, $servicioId: UUID, $limit: Int = 500, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 30 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this == 'admin'", message: "Solo administración puede consultar reportes") }
@@ -72,7 +72,7 @@ query GetReporteServicios($desde: Timestamp!, $hasta: Timestamp!, $clienteId: UU
   }
 }
 
-query GetDetalleReporteServicios($desde: Timestamp!, $hasta: Timestamp!, $clienteId: UUID, $empresa: String, $servicioId: UUID, $limit: Int = 500, $offset: Int = 0) @auth(level: USER) {
+query GetDetalleReporteServicios($desde: Timestamp!, $hasta: Timestamp!, $clienteId: UUID, $empresa: String, $servicioId: UUID, $limit: Int = 500, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 30 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this == 'admin'", message: "Solo administración puede consultar reportes") }
