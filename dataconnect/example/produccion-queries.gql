@@ -73,7 +73,7 @@ query GetPanelProduccion($limit: Int = 100, $offset: Int = 0) @auth(level: USER)
 
 # Cola mínima paginada para detectar retrasos desde cualquier sección de la
 # intranet. No depende de los filtros ni del límite del panel de producción.
-query GetComandasParaAlertas($limit: Int = 100, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 15 }) {
+query GetComandasParaAlertas($limit: Int = 100, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this == 'admin'", message: "Solo administración puede consultar alertas de retraso") }
