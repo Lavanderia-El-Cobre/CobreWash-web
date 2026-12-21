@@ -16,9 +16,10 @@ import { useAlertasRetraso } from "@/components/intranet/AlertasRetraso";
 import { limiteEtapaMin } from "@/lib/produccion/limites";
 import { formatearDuracion } from "@/lib/produccion/duracion";
 import { dataConnect } from "@/lib/firebase/client";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
 import { normalizarEtapas, estadoEtapa, type EtapaVisible } from "@/lib/produccion/modelo";
 import { MOTIVOS_INCIDENCIA, type MotivoIncidencia } from "@/lib/incidencias";
-import { ComandaEstado, getSeguimientoProduccion, getEtapasProduccion, configurarEtapaProduccion, asociarFlujoComandaPendiente, completarEtapaComanda, registrarIncidenciaComanda, reasignarOperarioEtapa, type GetSeguimientoProduccionData, type GetEtapasProduccionData } from "@/src/dataconnect-generated";
+import { ComandaEstado, getSeguimientoProduccion, getSeguimientoProduccionRef, getEtapasProduccion, getEtapasProduccionRef, configurarEtapaProduccion, asociarFlujoComandaPendiente, completarEtapaComanda, registrarIncidenciaComanda, reasignarOperarioEtapa, type GetSeguimientoProduccionData, type GetEtapasProduccionData } from "@/src/dataconnect-generated";
 
 const PAGE_SIZE = 20;
 type EtapaCatalogo = GetEtapasProduccionData["etapaProduccions"][number];
@@ -52,6 +53,7 @@ function SeguimientoContenido({ buscarInicial, comandaInicial }: { buscarInicial
   const [data, setData] = useState<GetSeguimientoProduccionData | null>(null);
   const [catalogo, setCatalogo] = useState<EtapaCatalogo[]>([]);
   const [search, setSearch] = useState(buscarInicial);
+  const [searchDebounced, setSearchDebounced] = useState(buscarInicial);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -68,13 +70,18 @@ function SeguimientoContenido({ buscarInicial, comandaInicial }: { buscarInicial
   const solicitud = useRef(0);
   // Bloquea acciones de mutación simultáneas (asociar, completar, reasignar, incidencias) sobre las comandas.
   const operacion = useRef(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearchDebounced(search), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   const cargar = useCallback(async (silencioso = false) => {
     if (!permitido) return;
     const id = ++solicitud.current;
     if (!silencioso) setLoading(true);
     try {
       const [res, etapas] = await Promise.all([
-        getSeguimientoProduccion(dataConnect, { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, buscar: search.trim() }, { fetchPolicy: "SERVER_ONLY" }),
+        getSeguimientoProduccion(dataConnect, { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, buscar: searchDebounced.trim() }, { fetchPolicy: "SERVER_ONLY" }),
         getEtapasProduccion(dataConnect, { fetchPolicy: "SERVER_ONLY" }),
       ]);
       if (id !== solicitud.current) return;
@@ -88,19 +95,42 @@ function SeguimientoContenido({ buscarInicial, comandaInicial }: { buscarInicial
     } finally {
       if (id === solicitud.current) setLoading(false);
     }
-  }, [permitido, page, search]);
+  }, [permitido, page, searchDebounced]);
+
   useEffect(() => {
-    const contador = solicitud;
-    const timer = window.setTimeout(() => void cargar(), 250);
-    const refrescar = () => { if (document.visibilityState === "visible") void cargar(true); };
-    const interval = window.setInterval(refrescar, 3000);
-    window.addEventListener("focus", refrescar);
+    if (!permitido) return;
+    const cancelarSeguimiento = suscribirConsulta(
+      () => getSeguimientoProduccionRef(dataConnect, { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, buscar: searchDebounced.trim() }),
+      {
+        onDatos: (nuevo) => {
+          setData(nuevo);
+          setError("");
+          setLoading(false);
+          const paginas = Math.max(1, Math.ceil((nuevo.total[0]?._count ?? 0) / PAGE_SIZE));
+          if (page > paginas) setPage(paginas);
+        },
+        onError: () => {
+          setError("Se interrumpió la sincronización en tiempo real. Reintentando…");
+          setLoading(false);
+        },
+        respaldo: () => cargar(true),
+      },
+    );
+    const cancelarEtapas = suscribirConsulta(
+      () => getEtapasProduccionRef(dataConnect),
+      {
+        onDatos: (nuevo) => setCatalogo(nuevo.etapaProduccions),
+        respaldo: async () => {
+          const etapas = await getEtapasProduccion(dataConnect, { fetchPolicy: "SERVER_ONLY" });
+          setCatalogo(etapas.data.etapaProduccions);
+        },
+      },
+    );
     return () => {
-      ++contador.current;
-      window.clearTimeout(timer); window.clearInterval(interval);
-      window.removeEventListener("focus", refrescar);
+      cancelarSeguimiento();
+      cancelarEtapas();
     };
-  }, [cargar]);
+  }, [cargar, page, permitido, searchDebounced]);
   async function asociar(id: string) {
     if (operacion.current) return;
     operacion.current = true; setBusy(id); setNotice("");

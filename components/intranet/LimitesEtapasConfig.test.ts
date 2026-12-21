@@ -5,7 +5,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LimitesEtapasConfig from "./LimitesEtapasConfig";
 const mocks = vi.hoisted(() => ({ leer: vi.fn(), guardar: vi.fn() }));
 vi.mock("@/lib/firebase/client", () => ({ dataConnect: {} }));
-vi.mock("@/src/dataconnect-generated", () => ({ getEtapasProduccion: mocks.leer, configurarLimitesEtapas: mocks.guardar }));
+vi.mock("firebase/data-connect", () => ({
+  subscribe: (ref: { dc: unknown }, onNext: (res: { data: unknown }) => void, onErr?: (err: unknown) => void) => {
+    void Promise.resolve(mocks.leer(ref.dc, { fetchPolicy: "SERVER_ONLY" }))
+      .then((res: { data: unknown }) => onNext(res))
+      .catch((err: unknown) => onErr?.(err));
+    return () => {};
+  },
+}));
+vi.mock("@/src/dataconnect-generated", () => ({
+  getEtapasProduccionRef: (dc: unknown) => ({ dc }),
+  getEtapasProduccion: mocks.leer,
+  configurarLimitesEtapas: mocks.guardar,
+}));
 const etapas = ["Recepción", "Lavado", "Secado", "Planchado", "Entrega"].map((nombre, i) => ({ id: String(i), nombre, orden: i + 1, tiempoEstimadoMin: null }));
 beforeEach(() => { mocks.leer.mockReset().mockResolvedValue({ data: { etapaProduccions: etapas } }); mocks.guardar.mockReset().mockResolvedValue({}); });
 afterEach(cleanup);

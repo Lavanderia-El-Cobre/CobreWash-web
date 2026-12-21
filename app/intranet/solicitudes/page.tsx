@@ -7,7 +7,8 @@ import { ListaHueso, PaginaHueso, ZonaCarga } from "@/components/intranet/Skelet
 import EncabezadoSeccion, { BOTON_ENCABEZADO_SECUNDARIO } from "@/components/intranet/EncabezadoSeccion";
 import GlassSelect from "@/components/ui/GlassSelect";
 import { dataConnect } from "@/lib/firebase/client";
-import { actualizarEstadoSolicitudContacto, getSolicitudesContacto, SolicitudContactoEstado, type GetSolicitudesContactoData } from "@/src/dataconnect-generated";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
+import { actualizarEstadoSolicitudContacto, getSolicitudesContacto, getSolicitudesContactoRef, SolicitudContactoEstado, type GetSolicitudesContactoData } from "@/src/dataconnect-generated";
 import { fechaSeguimiento } from "@/lib/seguimiento/publico";
 import { TAMANO_BANDEJA, variablesBandeja } from "@/lib/solicitudes/bandeja";
 
@@ -27,24 +28,51 @@ export default function SolicitudesPage() {
   const [error, setError] = useState("");
   // Control de versión para ignorar respuestas obsoletas al cambiar filtro, página o desmontar.
   const version = useRef(0);
-  const cargar = useCallback(async () => {
+  const aplicarDatos = useCallback((data: GetSolicitudesContactoData) => {
+    if (data.solicitudContactos.length === 0 && pagina > 0) {
+      setPagina((p) => Math.max(0, p - 1));
+      return;
+    }
+    setDatos(data);
+    setError("");
+    setCargando(false);
+  }, [pagina]);
+  const cargar = useCallback(async (silencioso = false) => {
     if (!permitido) return;
     const solicitud = ++version.current;
-    setCargando(true); setError("");
+    if (!silencioso) setCargando(true);
+    setError("");
     try {
-      const result = await getSolicitudesContacto(dataConnect, variablesBandeja(estado, pagina),{ fetchPolicy: "SERVER_ONLY" });
-      if (solicitud === version.current) {
-        if (result.data.solicitudContactos.length === 0 && pagina > 0) {
-          setPagina((p) => Math.max(0, p - 1));
-          return;
-        }
-        setDatos(result.data);
-      }
-    } catch { if (solicitud === version.current) setError("No se pudo cargar la bandeja. Intenta nuevamente."); }
+      const result = await getSolicitudesContacto(dataConnect, variablesBandeja(estado, pagina), { fetchPolicy: "SERVER_ONLY" });
+      if (solicitud === version.current) aplicarDatos(result.data);
+    } catch { if (solicitud === version.current && !silencioso) setError("No se pudo cargar la bandeja. Intenta nuevamente."); }
     finally { if (solicitud === version.current) setCargando(false); }
-  }, [estado, pagina, permitido]);
-  const invalidar = useCallback(() => { version.current++; }, []);
-  useEffect(() => { const timer = setTimeout(() => { setDatos(null); void cargar(); }, 0); return () => { clearTimeout(timer); invalidar(); }; }, [cargar, invalidar]);
+  }, [aplicarDatos, estado, pagina, permitido]);
+  useEffect(() => {
+    if (!permitido) return;
+    const solicitudes = version;
+    const timer = window.setTimeout(() => { setDatos(null); setCargando(true); }, 0);
+    const cancelar = suscribirConsulta(
+      () => getSolicitudesContactoRef(dataConnect, variablesBandeja(estado, pagina)),
+      {
+        onDatos: (data) => {
+          window.clearTimeout(timer);
+          aplicarDatos(data);
+        },
+        onError: () => {
+          window.clearTimeout(timer);
+          setError("No se pudo cargar la bandeja. Intenta nuevamente.");
+          setCargando(false);
+        },
+        respaldo: () => cargar(true),
+      },
+    );
+    return () => {
+      window.clearTimeout(timer);
+      solicitudes.current++;
+      cancelar();
+    };
+  }, [aplicarDatos, cargar, estado, pagina, permitido]);
   if (!permitido) return <PaginaHueso variante="lista" etiqueta="Cargando solicitudes…" />;
   const total = datos?.total[0]?._count ?? 0;
   return <div className="min-h-screen space-y-6 p-4 text-stone-900 sm:p-6 dark:text-stone-100">

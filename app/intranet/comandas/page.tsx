@@ -47,6 +47,7 @@ import { getMiComandaGuardada } from "@/src/dataconnect-generated";
 import ConfirmacionCuentaCliente, { OpcionCuentaCliente } from "@/components/intranet/ConfirmacionCuentaCliente";
 import { avisoClienteConCuenta, registrarClienteConCuenta, registrarFichaCliente } from "@/lib/clientes/cuenta";
 import { dataConnect } from "@/lib/firebase/client";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
 import { formatRut, isValidRut } from "@/lib/validators";
 import { normalizarTelefono, validarTelefono } from "@/lib/telefonos";
 import TelefonoInput from "@/components/ui/TelefonoInput";
@@ -56,6 +57,8 @@ import {
   ComandaEstado,
   UnidadCobro,
   getCatalogosComanda,
+  getCatalogosComandaRef,
+  getComandasPaginadasRef,
   getComandaDetalle,
   getModeloComandaIa,
   getFactoresPrendaIa,
@@ -311,6 +314,17 @@ export default function ComandasPage() {
     return () => window.clearTimeout(timer);
   }, [search]);
 
+  const variablesComandas = useMemo<GetComandasPaginadasVariables>(
+    () => ({
+      limit: PAGE_SIZE,
+      offset: (page - 1) * PAGE_SIZE,
+      estados: estadosSeleccionados.length ? estadosSeleccionados.map((estado) => ESTADO_DB[estado]) : undefined,
+      cliente: searchDebounced.trim() || undefined,
+      ...limitesFechasConsulta(fechaDesde, fechaHasta),
+    }),
+    [estadosSeleccionados, fechaDesde, fechaHasta, page, searchDebounced],
+  );
+
   const fetchData = useCallback(async (silencioso = false) => {
     const solicitud = ++solicitudActual.current;
     try {
@@ -323,13 +337,7 @@ export default function ComandasPage() {
           queryRef<GetComandasPaginadasData, GetComandasPaginadasVariables>(
             dataConnect,
             "GetComandasPaginadas",
-            {
-              limit: PAGE_SIZE,
-              offset: (page - 1) * PAGE_SIZE,
-              estados: estadosSeleccionados.length ? estadosSeleccionados.map((estado) => ESTADO_DB[estado]) : undefined,
-              cliente: searchDebounced.trim() || undefined,
-              ...limitesFechasConsulta(fechaDesde, fechaHasta),
-            },
+            variablesComandas,
           ),
           { fetchPolicy: "SERVER_ONLY" },
         ),
@@ -348,24 +356,43 @@ export default function ComandasPage() {
         setRefrescando(false);
       }
     }
-  }, [estadosSeleccionados, fechaDesde, fechaHasta, page, searchDebounced]);
+  }, [variablesComandas]);
 
   useEffect(() => {
-    void Promise.resolve().then(() => fetchData());
-    const actualizarSilenciosamente = () => void fetchData(true);
-    const alCambiarVisibilidad = () => {
-      if (document.visibilityState === "visible") actualizarSilenciosamente();
-    };
-    const intervalo = window.setInterval(actualizarSilenciosamente, 10_000);
-    window.addEventListener("focus", actualizarSilenciosamente);
-    document.addEventListener("visibilitychange", alCambiarVisibilidad);
+    if (!permitido) return;
+    if (cargadoInicial.current) setRefrescando(true);
+    const cancelarComandas = suscribirConsulta(
+      () => getComandasPaginadasRef(dataConnect, variablesComandas),
+      {
+        onDatos: (nuevo) => {
+          setData(nuevo);
+          cargadoInicial.current = true;
+          setLoading(false);
+          setRefrescando(false);
+        },
+        onError: (error) => {
+          registrarError("Se interrumpió el tiempo real de comandas:", error);
+        },
+        respaldo: () => fetchData(true),
+      },
+    );
+    return cancelarComandas;
+  }, [fetchData, permitido, variablesComandas]);
 
-    return () => {
-      window.clearInterval(intervalo);
-      window.removeEventListener("focus", actualizarSilenciosamente);
-      document.removeEventListener("visibilitychange", alCambiarVisibilidad);
-    };
-  }, [fetchData]);
+  useEffect(() => {
+    if (!permitido) return;
+    return suscribirConsulta(
+      () => getCatalogosComandaRef(dataConnect),
+      {
+        onDatos: (nuevo) => setCatData(nuevo),
+        onError: (error) => registrarError("Se interrumpió el tiempo real de catálogos:", error),
+        respaldo: async () => {
+          const res = await getCatalogosComanda(dataConnect, { fetchPolicy: "SERVER_ONLY" });
+          setCatData(res.data);
+        },
+      },
+    );
+  }, [permitido]);
 
   const refetch = fetchData;
 

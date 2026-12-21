@@ -15,9 +15,10 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { signOut } from "firebase/auth";
 import { auth, dataConnect } from "@/lib/firebase/client";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
 import { useUsuarioActualContext } from "@/components/intranet/AuthGuard";
 import { NAV_POR_ROL, type NavItem, type Rol } from "@/lib/roles";
-import { getComandasActivasCount } from "@/src/dataconnect-generated";
+import { getComandasActivasCount, getComandasActivasCountRef } from "@/src/dataconnect-generated";
 import { useAlertasRetraso } from "./AlertasRetraso";
 import { formatearDuracion } from "@/lib/produccion/duracion";
 
@@ -62,20 +63,23 @@ export default function IntranetSidebar() {
   }, [puedeVerComandas]);
 
   useEffect(() => {
-    // Mantiene actualizado el badge de comandas activas cada 10 s y al volver a la pestaña.
-    void Promise.resolve().then(cargarComandasActivas);
-    const intervalo = window.setInterval(cargarComandasActivas, 10_000);
-    window.addEventListener("focus", cargarComandasActivas);
-    return () => {
-      window.clearInterval(intervalo);
-      window.removeEventListener("focus", cargarComandasActivas);
-    };
-  }, [cargarComandasActivas]);
+    if (!puedeVerComandas) return;
+    // Mantiene actualizado el badge de comandas activas en tiempo real.
+    return suscribirConsulta(
+      () => getComandasActivasCountRef(dataConnect),
+      {
+        onDatos: (data) => {
+          setComandasActivas((data.pendientes[0]?._count ?? 0) + (data.enProceso[0]?._count ?? 0));
+        },
+        respaldo: cargarComandasActivas,
+      },
+    );
+  }, [cargarComandasActivas, puedeVerComandas]);
 
   const ultimaNotif = {
     total: alertas.length,
     titulo: errorAlertas ? "No se pudieron actualizar las alertas" : alertas.length ? "Tiempo de etapa excedido" : "Sin retrasos detectados",
-    detalle: alertas[0] ? `${alertas[0].numeroComanda} · ${alertas[0].etapa} · +${formatearDuracion(alertas[0].excedidoMin)}` : "Revisión automática cada 30 segundos",
+    detalle: alertas[0] ? `${alertas[0].numeroComanda} · ${alertas[0].etapa} · +${formatearDuracion(alertas[0].excedidoMin)}` : "Monitoreo en tiempo real",
   };
 
   const isActive = (item: (typeof navItems)[0]) => {

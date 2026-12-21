@@ -4,10 +4,11 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, History } from "lucide-react";
 import { QueryFetchPolicy } from "firebase/data-connect";
 import { dataConnect } from "@/lib/firebase/client";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
 import { registrarError } from "@/lib/registro-seguro";
 import { ListaHueso, PanelHueso, ZonaCarga } from "@/components/intranet/Skeleton";
 import { leerDetalleAjuste } from "@/lib/ia/recalculo";
-import { getHistorialAjustesIa, type GetHistorialAjustesIaData } from "@/src/dataconnect-generated";
+import { getHistorialAjustesIa, getHistorialAjustesIaRef, type GetHistorialAjustesIaData } from "@/src/dataconnect-generated";
 import GraficoLineas, { COLORES_SERIE } from "./GraficoLineas";
 import { claseBotonSecundario, formatoNumero, Tarjeta } from "./ui";
 
@@ -40,7 +41,28 @@ export default function HistorialIa({ revision }: { revision: string }) {
     }
   }, [pagina]);
 
-  useEffect(() => { void Promise.resolve().then(cargar); }, [cargar, revision]);
+  useEffect(() => {
+    let activo = true;
+    const cancelar = suscribirConsulta(
+      () => getHistorialAjustesIaRef(dataConnect, { limit: POR_PAGINA, offset: pagina * POR_PAGINA }),
+      {
+        onDatos: (data) => {
+          if (!activo) return;
+          setDatos(data);
+          setError(false);
+        },
+        onError: (e) => {
+          registrarError("No se pudo cargar el historial IA", e);
+          if (activo) setError(true);
+        },
+        respaldo: cargar,
+      },
+    );
+    return () => {
+      activo = false;
+      cancelar();
+    };
+  }, [cargar, pagina, revision]);
 
   if (error) {
     return (

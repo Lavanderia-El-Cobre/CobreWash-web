@@ -31,7 +31,7 @@ import {
   User,
   X,
 } from "lucide-react";
-import { consultarFlotaCompleta } from "@/lib/vehiculos/consultar";
+import { consultarFlotaCompleta, suscribirFlotaCompleta } from "@/lib/vehiculos/consultar";
 import AdjuntarEvidencia from "@/components/intranet/AdjuntarEvidencia";
 import FotoEvidencia from "@/components/intranet/FotoEvidencia";
 import { confirmarMovimientoFlota, MENSAJE_FOTOS_PENDIENTES, subirEvidenciasInspeccion } from "@/lib/vehiculos/movimientos";
@@ -258,20 +258,18 @@ export default function VehiculosPage() {
 
   useEffect(() => {
     if (!permitido) return;
-    const inicial = window.setTimeout(() => void cargarFlota(), 0);
-    const refrescar = () => void cargarFlota(true);
-    const alVolver = () =>
-      document.visibilityState === "visible" && refrescar();
-    const timer = window.setInterval(alVolver, 30_000);
-    window.addEventListener("focus", refrescar);
-    document.addEventListener("visibilitychange", alVolver);
-    return () => {
-      window.clearInterval(timer);
-      window.clearTimeout(inicial);
-      window.removeEventListener("focus", refrescar);
-      document.removeEventListener("visibilitychange", alVolver);
-    };
-  }, [aplicarDatos, cargarFlota, permitido]);
+    return suscribirFlotaCompleta(
+      (data) => aplicarDatos(data),
+      (error) => {
+        registrarError("Se interrumpió la sincronización en tiempo real de la flota:", error);
+        setNotice({
+          text: "Se perdió la actualización en tiempo real de la flota. Reintentando…",
+          tipo: "error",
+        });
+        setLoading(false);
+      },
+    );
+  }, [aplicarDatos, permitido]);
 
   useEffect(() => {
     if (!notice) return;

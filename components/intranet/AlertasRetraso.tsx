@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, RefreshCw } from "lucide-react";
 import { useUsuarioActualContext } from "./AuthGuard";
-import { consultarComandasAlertas } from "@/lib/produccion/consultar-alertas";
+import { consultarComandasAlertas, suscribirComandasAlertas } from "@/lib/produccion/consultar-alertas";
 import { detectarAlertas, type ComandaAlerta } from "@/lib/produccion/alertas";
 import { formatearDuracion } from "@/lib/produccion/duracion";
 
@@ -26,42 +26,47 @@ export function AlertasRetrasoProvider({ children }: { children: React.ReactNode
   const [ahora, setAhora] = useState(0);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
-  const [revision, setRevision] = useState(0);
-  const refrescar = useCallback(() => setRevision((r) => r + 1), []);
+
+  const recargarAhora = useCallback(async () => {
+    if (!adminId) return;
+    setCargando(true);
+    try {
+      const comandas = await consultarComandasAlertas(() => true);
+      if (comandas) {
+        setDatos({ usuarioId: adminId, comandas });
+        setAhora(Date.now());
+        setError("");
+      }
+    } catch {
+      setError("No se pudieron actualizar las alertas de retraso. Los datos anteriores pueden estar desactualizados.");
+    } finally {
+      setCargando(false);
+    }
+  }, [adminId]);
+
+  const refrescar = useCallback(() => { void recargarAhora(); }, [recargarAhora]);
 
   useEffect(() => {
     if (!adminId) return;
-    let vigente = true;
-    // Evita disparar consultas superpuestas cuando coinciden focus, visibilitychange y el intervalo.
-    let pendiente = false;
-    const cargar = async () => {
-      if (pendiente || document.visibilityState === "hidden") return;
-      pendiente = true;
-      setCargando(true);
-      try {
-        const comandas = await consultarComandasAlertas(() => vigente);
-        if (vigente && comandas) {
-          setDatos({ usuarioId: adminId, comandas }); setAhora(Date.now()); setError("");
-        }
-      } catch {
-        if (vigente) setError("No se pudieron actualizar las alertas de retraso. Los datos anteriores pueden estar desactualizados.");
-      } finally {
-        pendiente = false;
-        if (vigente) setCargando(false);
-      }
-    };
-    void cargar();
-    // Polling de red cada 30 s; reloj local cada 10 s para actualizar minutos excedidos sin consultar al servidor.
-    const timer = window.setInterval(() => void cargar(), 30_000);
+    const cancelar = suscribirComandasAlertas(
+      (comandas) => {
+        setDatos({ usuarioId: adminId, comandas });
+        setAhora(Date.now());
+        setError("");
+        setCargando(false);
+      },
+      () => {
+        setError("No se pudieron actualizar las alertas de retraso. Los datos anteriores pueden estar desactualizados.");
+        setCargando(false);
+      },
+    );
+    // Reloj local cada 10 s para actualizar minutos excedidos sin consultar al servidor.
     const reloj = window.setInterval(() => { if (document.visibilityState === "visible") setAhora(Date.now()); }, 10_000);
-    const actualizar = () => void cargar();
-    window.addEventListener("focus", actualizar);
-    document.addEventListener("visibilitychange", actualizar);
     return () => {
-      vigente = false; window.clearInterval(timer); window.clearInterval(reloj);
-      window.removeEventListener("focus", actualizar); document.removeEventListener("visibilitychange", actualizar);
+      cancelar();
+      window.clearInterval(reloj);
     };
-  }, [adminId, revision]);
+  }, [adminId]);
 
   const alertas = useMemo(() => adminId && datos?.usuarioId === adminId ? detectarAlertas(datos.comandas, ahora) : [], [adminId, datos, ahora]);
   return <Contexto.Provider value={{ alertas, error: adminId ? error : "", cargando, refrescar }}>{children}</Contexto.Provider>;

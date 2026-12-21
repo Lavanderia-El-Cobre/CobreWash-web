@@ -11,7 +11,7 @@ query AutorizarModuloIa @auth(level: USER) {
   }
 }
 
-query GetPanelIa @auth(level: USER) {
+query GetPanelIa @auth(level: USER) @refresh(every: { seconds: 15 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this == 'admin'", message: "Acceso reservado a administración") }
@@ -35,7 +35,7 @@ query GetPanelIa @auth(level: USER) {
   simulaciones: simulacionIas(orderBy: [{ creadoEn: DESC }, { id: DESC }], limit: 20) { id semanas creadoEn parametrosJson tasasVerdaderasJson }
 }
 
-query GetHistorialAjustesIa($limit: Int = 20, $offset: Int = 0) @auth(level: USER) {
+query GetHistorialAjustesIa($limit: Int = 20, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 15 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this == 'admin'", message: "Acceso reservado a administración") }
@@ -228,7 +228,7 @@ query GetFactoresPrendaIa @auth(level: USER) {
 
 # Factores editables y kg reales procesados por prenda y servicio desde $desde,
 # para el desglose del consumo por tipo de prenda en el panel IA.
-query GetConsumoPrendasIa($desde: Timestamp!) @auth(level: USER) {
+query GetConsumoPrendasIa($desde: Timestamp!) @auth(level: USER) @refresh(every: { seconds: 15 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this == 'admin'", message: "Acceso reservado a administración") }

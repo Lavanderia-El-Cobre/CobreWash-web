@@ -1,15 +1,19 @@
-// Requiere estado y efectos de React para gestionar consultas reactivas en el cliente.
+// Requiere estado y efectos de React para gestionar suscripciones en tiempo real en el cliente.
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { consultarFiltrosReportes, consultarReporte } from "./consultar";
+import {
+  suscribirFiltrosReportes,
+  suscribirReporte,
+  type FiltrosReportesCatalogos,
+} from "./consultar";
 import { errorRango } from "./fechas";
 import type { FiltrosReporte, Reporte, VistaReporte } from "./modelo";
 
 /**
- * Gestiona la carga de catálogos de filtros y datos del reporte activo en la intranet.
- * Valida el rango de fechas antes de consultar y asocia cada respuesta a una `clave`
- * compuesta para descartar resultados desfasados al cambiar de vista, filtros o usuario.
+ * Gestiona la suscripción en tiempo real de catálogos de filtros y datos del reporte activo
+ * en la intranet. Valida el rango de fechas antes de suscribirse y asocia cada respuesta a
+ * una `clave` compuesta para descartar resultados desfasados al cambiar de vista, filtros o usuario.
  *
  * @param usuarioId - Identificador del usuario autenticado; evita cruzar caché entre sesiones.
  * @param habilitado - Activa o pausa las consultas (p. ej. mientras se validan permisos).
@@ -35,7 +39,7 @@ export function useReportes(
   } | null>(null);
   const [catalogos, setCatalogos] = useState<{
     usuarioId: string;
-    datos?: Awaited<ReturnType<typeof consultarFiltrosReportes>>;
+    datos?: FiltrosReportesCatalogos;
     error?: string;
   } | null>(null);
   const clave = JSON.stringify([usuarioId, vista, filtros, version]);
@@ -44,39 +48,47 @@ export function useReportes(
   useEffect(() => {
     if (!habilitado || !usuarioId) return;
     let vigente = true;
-    consultarFiltrosReportes()
-      .then((datos) => {
+    const cancelar = suscribirFiltrosReportes(
+      (datos) => {
         if (vigente) setCatalogos({ usuarioId, datos });
-      })
-      .catch(() => {
-        if (vigente)
+      },
+      () => {
+        if (vigente) {
           setCatalogos({
             usuarioId,
             error: "No se pudieron cargar los filtros. Vuelve a intentar.",
           });
-      });
+        }
+      },
+    );
     return () => {
       vigente = false;
+      cancelar();
     };
   }, [usuarioId, habilitado, version]);
 
   useEffect(() => {
     if (!habilitado || !usuarioId || validacion) return;
     let vigente = true;
-    consultarReporte(vista, filtrosEstables)
-      .then((datos) => {
+    const cancelar = suscribirReporte(
+      vista,
+      filtrosEstables,
+      (datos) => {
         if (vigente) setResultado({ clave, datos });
-      })
-      .catch(() => {
-        if (vigente)
+      },
+      () => {
+        if (vigente) {
           setResultado({
             clave,
             error:
               "No se pudo generar el reporte. Revisa tu conexión y vuelve a intentar.",
           });
-      });
+        }
+      },
+    );
     return () => {
       vigente = false;
+      cancelar();
     };
   }, [clave, usuarioId, habilitado, vista, filtrosEstables, validacion]);
 

@@ -1,5 +1,5 @@
 # Contrato mínimo de producción: nunca incluye información comercial o de contacto.
-query GetComandaDetalleOperario($id: UUID!) @auth(level: USER) {
+query GetComandaDetalleOperario($id: UUID!) @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this in ['admin', 'recepcionista', 'operario']", message: "Acceso reservado al personal") }
@@ -23,7 +23,7 @@ query GetComandaDetalleOperario($id: UUID!) @auth(level: USER) {
   }
 }
 
-query GetMisComandasAsignadas($limit: Int = 50, $offset: Int = 0) @auth(level: USER) {
+query GetMisComandasAsignadas($limit: Int = 50, $offset: Int = 0) @auth(level: USER) @refresh(every: { seconds: 10 }) {
   yo: usuario(id_expr: "auth.uid") @redact @check(expr: "this != null", message: "Perfil no encontrado") {
     activo @check(expr: "this == true", message: "La cuenta está inactiva")
     rol { nombre @check(expr: "this == 'operario'", message: "Solo operarios pueden ver su bandeja") }

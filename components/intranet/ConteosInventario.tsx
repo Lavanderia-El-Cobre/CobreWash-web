@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, ClipboardCheck, XCircle } from "lucide-react";
-import { aprobarConteoInventario, rechazarConteoInventario, getConteosInventario, EstadoConteoInventario, type GetConteosInventarioData } from "@/src/dataconnect-generated";
+import { aprobarConteoInventario, rechazarConteoInventario, getConteosInventario, getConteosInventarioRef, EstadoConteoInventario, type GetConteosInventarioData } from "@/src/dataconnect-generated";
 import { dataConnect } from "@/lib/firebase/client";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
 import { registrarError } from "@/lib/registro-seguro";
 import GlassSelect from "@/components/ui/GlassSelect";
 import { Hueso, ZonaCarga } from "@/components/intranet/Skeleton";
@@ -27,29 +28,43 @@ export default function ConteosInventario({ revision, alGuardar }: { revision: s
   // Contador monotónico para descartar respuestas antiguas si el usuario cambia filtro o página.
   const solicitud = useRef(0);
   const montado = useRef(true);
+  const aplicarDatos = useCallback((data: GetConteosInventarioData) => {
+    const total = data.total[0]?._count ?? 0;
+    // Si los registros pendientes bajaron y la página actual quedó vacía, retrocede a la última válida.
+    if (pagina > 0 && pagina * 10 >= total) { setPagina(Math.max(0, Math.ceil(total / 10) - 1)); return; }
+    setDatos(data);
+    setError("");
+    setCargando(false);
+  }, [pagina]);
   const cargar = useCallback(async () => {
     const version = ++solicitud.current;
     try {
       const respuesta = await getConteosInventario(dataConnect, { estado, limit: 10, offset: pagina * 10 }, { fetchPolicy: "SERVER_ONLY" });
-      if (montado.current && version === solicitud.current) {
-        const total = respuesta.data.total[0]?._count ?? 0;
-        // Si los registros pendientes bajaron y la página actual quedó vacía, retrocede a la última válida.
-        if (pagina > 0 && pagina * 10 >= total) { setPagina(Math.max(0, Math.ceil(total / 10) - 1)); return; }
-        setDatos(respuesta.data);
-      }
+      if (montado.current && version === solicitud.current) aplicarDatos(respuesta.data);
     } catch (e) { registrarError("No se pudieron cargar los conteos", e); if (montado.current && version === solicitud.current) setError("No se pudieron cargar los conteos. Intenta nuevamente."); }
     finally { if (montado.current && version === solicitud.current) setCargando(false); }
-  }, [estado, pagina]);
+  }, [aplicarDatos, estado, pagina]);
   useEffect(() => {
     montado.current = true;
     const peticiones = solicitud;
-    // Se difiere a microtarea para evitar actualizaciones síncronas dentro del efecto.
-    void Promise.resolve().then(cargar);
-    const refrescar = () => { if (document.visibilityState === "visible") void cargar(); };
-    const timer = window.setInterval(refrescar, 30000);
-    window.addEventListener("focus", refrescar);
-    return () => { montado.current = false; ++peticiones.current; window.clearInterval(timer); window.removeEventListener("focus", refrescar); };
-  }, [cargar, revision]);
+    const cancelar = suscribirConsulta(
+      () => getConteosInventarioRef(dataConnect, { estado, limit: 10, offset: pagina * 10 }),
+      {
+        onDatos: (data) => {
+          if (montado.current) aplicarDatos(data);
+        },
+        onError: (e) => {
+          registrarError("Se interrumpió la actualización en tiempo real de conteos", e);
+          if (montado.current) {
+            setError("No se pudieron cargar los conteos. Intenta nuevamente.");
+            setCargando(false);
+          }
+        },
+        respaldo: cargar,
+      },
+    );
+    return () => { montado.current = false; ++peticiones.current; cancelar(); };
+  }, [aplicarDatos, cargar, estado, pagina, revision]);
   async function resolver(aprobar: boolean) {
     if (!seleccionado || !motivo.trim() || guardando) return;
     setGuardando(true); setError(""); setMensaje("");

@@ -3,12 +3,26 @@ import { createElement } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AlertasRetraso, { AlertasRetrasoProvider } from "./AlertasRetraso";
-const mocks = vi.hoisted(() => ({ consultar: vi.fn(), usuario: { id: "admin", rol: { nombre: "admin" } } }));
+const mocks = vi.hoisted(() => ({
+  consultar: vi.fn(),
+  suscribir: vi.fn(),
+  usuario: { id: "admin", rol: { nombre: "admin" } },
+}));
 vi.mock("./AuthGuard", () => ({ useUsuarioActualContext: () => mocks.usuario }));
-vi.mock("@/lib/produccion/consultar-alertas", () => ({ consultarComandasAlertas: mocks.consultar }));
+vi.mock("@/lib/produccion/consultar-alertas", () => ({
+  consultarComandasAlertas: mocks.consultar,
+  suscribirComandasAlertas: mocks.suscribir,
+}));
 const comanda = { id: "c1", numeroComanda: "ELCOBRE-0001", estado: "PENDIENTE", fechaRecepcion: "2020-01-01T10:00:00Z", comandaEtapas_on_comanda: [{ etapaId: "e1", nombreEtapa: "Recepción", ordenEtapa: 1, estado: "PENDIENTE", tiempoEstimadoMin: 15, etapa: { nombre: "Recepción", orden: 1 } }] };
 const vista = () => createElement(AlertasRetrasoProvider, null, createElement(AlertasRetraso));
-beforeEach(() => { mocks.usuario.rol.nombre = "admin"; mocks.consultar.mockReset().mockResolvedValue([comanda]); });
+beforeEach(() => {
+  mocks.usuario.rol.nombre = "admin";
+  mocks.consultar.mockReset().mockResolvedValue([comanda]);
+  mocks.suscribir.mockReset().mockImplementation((onDatos: (c: typeof comanda[]) => void) => {
+    void Promise.resolve().then(() => onDatos([comanda]));
+    return vi.fn();
+  });
+});
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe("alertas globales de administración", () => {
   it("muestra acceso a la comanda y retira alertas después de completar una etapa", async () => {
@@ -19,15 +33,20 @@ describe("alertas globales de administración", () => {
     fireEvent.click(screen.getByRole("button", { name: "Actualizar alertas" }));
     await waitFor(() => expect(screen.queryByRole("link", { name: /Abrir comanda/ })).toBeNull());
   });
-  it("solo consulta como administrador y descarta respuestas pendientes al cambiar de rol", async () => {
-    let resolver: (datos: typeof comanda[]) => void = () => {};
-    mocks.consultar.mockImplementation(() => new Promise((resolve) => { resolver = resolve; }));
+  it("solo se suscribe como administrador y cancela la suscripción al cambiar de rol", async () => {
+    const cancelar = vi.fn();
+    let emitir!: (datos: typeof comanda[]) => void;
+    mocks.suscribir.mockImplementation((onDatos: (c: typeof comanda[]) => void) => {
+      emitir = onDatos;
+      return cancelar;
+    });
     const { rerender } = render(vista());
-    expect(mocks.consultar).toHaveBeenCalledOnce();
+    expect(mocks.suscribir).toHaveBeenCalledOnce();
     mocks.usuario.rol.nombre = "operario"; rerender(vista());
-    await act(async () => resolver([comanda]));
+    expect(cancelar).toHaveBeenCalledOnce();
+    await act(async () => emitir([comanda]));
     expect(screen.queryByRole("link")).toBeNull();
-    expect(mocks.consultar).toHaveBeenCalledOnce();
+    expect(mocks.suscribir).toHaveBeenCalledOnce();
   });
   it("conserva alertas y avisa cuando falla la conexión", async () => {
     render(vista());
@@ -37,18 +56,20 @@ describe("alertas globales de administración", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/desactualizados/);
     expect(screen.getByRole("link", { name: /Abrir comanda/ })).not.toBeNull();
   });
-  it("actualiza cada 30 segundos y al volver de una pestaña oculta", async () => {
-    vi.useFakeTimers();
-    render(vista());
-    await act(async () => {});
-    expect(mocks.consultar).toHaveBeenCalledTimes(1);
-    await act(async () => vi.advanceTimersByTime(30_000));
-    expect(mocks.consultar).toHaveBeenCalledTimes(2);
-    const visibilidad = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
-    await act(async () => vi.advanceTimersByTime(30_000));
-    expect(mocks.consultar).toHaveBeenCalledTimes(2);
-    visibilidad.mockReturnValue("visible");
-    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
-    expect(mocks.consultar).toHaveBeenCalledTimes(3);
+  it("recibe actualizaciones en tiempo real y limpia la suscripción al desmontar", async () => {
+    const cancelar = vi.fn();
+    let emitir!: (datos: typeof comanda[]) => void;
+    mocks.suscribir.mockImplementation((onDatos: (c: typeof comanda[]) => void) => {
+      emitir = onDatos;
+      return cancelar;
+    });
+    const { unmount } = render(vista());
+    expect(mocks.suscribir).toHaveBeenCalledOnce();
+    await act(async () => emitir([comanda]));
+    expect(await screen.findByRole("link", { name: /Abrir comanda/ })).not.toBeNull();
+    await act(async () => emitir([{ ...comanda, comandaEtapas_on_comanda: [] }]));
+    await waitFor(() => expect(screen.queryByRole("link", { name: /Abrir comanda/ })).toBeNull());
+    unmount();
+    expect(cancelar).toHaveBeenCalledOnce();
   });
 });

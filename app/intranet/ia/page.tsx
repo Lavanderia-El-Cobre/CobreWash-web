@@ -14,8 +14,9 @@ import PrendasIa from "@/components/intranet/ia/PrendasIa";
 import { AvisoFlotante, type Aviso, type PestanaIa } from "@/components/intranet/ia/ui";
 import EncabezadoSeccion from "@/components/intranet/EncabezadoSeccion";
 import { dataConnect } from "@/lib/firebase/client";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
 import { registrarError } from "@/lib/registro-seguro";
-import { getPanelIa, type GetPanelIaData } from "@/src/dataconnect-generated";
+import { getPanelIa, getPanelIaRef, type GetPanelIaData } from "@/src/dataconnect-generated";
 
 const PESTANAS: readonly { id: PestanaIa; etiqueta: string; icono: React.ElementType }[] = [
   { id: "resumen", etiqueta: "Predicción y stock", icono: Gauge },
@@ -42,6 +43,7 @@ export default function ModuloIaPage() {
   const temporizador = useRef<number | undefined>(undefined);
   // Evita que una consulta lenta sobreescriba una recarga más reciente.
   const solicitud = useRef(0);
+  const cargado = useRef(false);
 
   const avisar = useCallback((texto: string, tipo: Aviso["tipo"] = "success") => {
     setAviso({ texto, tipo });
@@ -53,7 +55,7 @@ export default function ModuloIaPage() {
     const actual = ++solicitud.current;
     try {
       const { data } = await getPanelIa(dataConnect, { fetchPolicy: QueryFetchPolicy.SERVER_ONLY });
-      if (actual === solicitud.current) { setPanel(data); setError(false); }
+      if (actual === solicitud.current) { cargado.current = true; setPanel(data); setError(false); }
     } catch (e) {
       registrarError("No se pudo cargar el módulo IA", e);
       if (actual === solicitud.current) setError(true);
@@ -61,8 +63,26 @@ export default function ModuloIaPage() {
   }, []);
 
   useEffect(() => {
-    if (permitido) void Promise.resolve().then(recargar);
-    return () => window.clearTimeout(temporizador.current);
+    if (!permitido) return;
+    const cancelar = suscribirConsulta(
+      () => getPanelIaRef(dataConnect),
+      {
+        onDatos: (data) => {
+          cargado.current = true;
+          setPanel(data);
+          setError(false);
+        },
+        onError: (e) => {
+          registrarError("Se interrumpió la sincronización en tiempo real del módulo IA", e);
+          if (!cargado.current) setError(true);
+        },
+        respaldo: recargar,
+      },
+    );
+    return () => {
+      cancelar();
+      window.clearTimeout(temporizador.current);
+    };
   }, [permitido, recargar]);
 
   // Detecta conteos reales más recientes que el último ajuste o cambios realizados en la sesión.

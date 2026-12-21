@@ -8,6 +8,7 @@ import { Building2, Mail, MapPin, Package, Pencil, Phone, Plus, Loader2, Search,
 import { useRoleGuard } from "@/components/intranet/useRoleGuard";
 import { PaginaHueso } from "@/components/intranet/Skeleton";
 import { dataConnect } from "@/lib/firebase/client";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
 import { formatRut, isValidRut } from "@/lib/validators";
 import { normalizarTelefono, validarTelefono } from "@/lib/telefonos";
 import TelefonoInput from "@/components/ui/TelefonoInput";
@@ -105,21 +106,20 @@ export default function ClientesPage() {
 
   useEffect(() => {
     if (!permitido) return;
-
-    void Promise.resolve().then(() => cargarClientes());
-    const actualizarSilenciosamente = () => void cargarClientes(true);
-    const alCambiarVisibilidad = () => {
-      if (document.visibilityState === "visible") actualizarSilenciosamente();
-    };
-    const intervalo = window.setInterval(actualizarSilenciosamente, 10_000);
-    window.addEventListener("focus", actualizarSilenciosamente);
-    document.addEventListener("visibilitychange", alCambiarVisibilidad);
-
-    return () => {
-      window.clearInterval(intervalo);
-      window.removeEventListener("focus", actualizarSilenciosamente);
-      document.removeEventListener("visibilitychange", alCambiarVisibilidad);
-    };
+    return suscribirConsulta(
+      () => queryRef<GetFichasClientesData, undefined>(dataConnect, "GetFichasClientes", undefined),
+      {
+        onDatos: (data) => {
+          setClientes(data.clientes);
+          setLoading(false);
+        },
+        onError: (error) => {
+          registrarError("Se interrumpió el tiempo real de clientes:", error);
+          setLoading(false);
+        },
+        respaldo: () => cargarClientes(true),
+      },
+    );
   }, [cargarClientes, permitido]);
 
   useEffect(() => {

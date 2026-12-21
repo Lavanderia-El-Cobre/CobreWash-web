@@ -4,8 +4,21 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, expect, it, vi, type Mock } from "vitest";
 const api = vi.hoisted(() => ({ token: vi.fn(), historial: vi.fn(), config: vi.fn() }));
 vi.mock("@/lib/firebase/client", () => ({ dataConnect: {}, auth: { currentUser: { getIdToken: api.token } } }));
+vi.mock("firebase/data-connect", () => ({
+  QueryFetchPolicy: { SERVER_ONLY: "SERVER_ONLY" },
+  subscribe: (ref: { dc: unknown; vars: unknown }, onNext: (res: { data: unknown }) => void, onErr?: (err: unknown) => void) => {
+    void Promise.resolve(api.historial(ref.dc, ref.vars, { fetchPolicy: "SERVER_ONLY" }))
+      .then((res: { data: unknown }) => onNext(res))
+      .catch((err: unknown) => onErr?.(err));
+    return () => {};
+  },
+}));
 vi.mock("@/lib/registro-seguro", () => ({ registrarError: () => {} }));
-vi.mock("@/src/dataconnect-generated", () => ({ getHistorialAjustesIa: api.historial, guardarConfiguracionIa: api.config }));
+vi.mock("@/src/dataconnect-generated", () => ({
+  getHistorialAjustesIaRef: (dc: unknown, vars: unknown) => ({ dc, vars }),
+  getHistorialAjustesIa: api.historial,
+  guardarConfiguracionIa: api.config,
+}));
 import SimulacionIa from "./SimulacionIa";
 import HistorialIa from "./HistorialIa";
 import GraficoLineas, { COLORES_SERIE } from "./GraficoLineas";
@@ -138,6 +151,7 @@ it("lista los ajustes, marca el vigente y despliega el detalle de tasas", async 
 
 it("pagina el historial y permite reintentar si falla", async () => {
   api.historial
+    .mockRejectedValueOnce(new Error("red"))
     .mockRejectedValueOnce(new Error("red"))
     .mockResolvedValueOnce({ data: { modeloIas: [ajuste("v30")], total: [{ _count: 25 }] } })
     .mockResolvedValueOnce({ data: { modeloIas: [ajuste("v5")], total: [{ _count: 25 }] } });

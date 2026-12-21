@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, History, Loader2, SlidersHorizontal } from "lucide-react";
-import { getHistorialInventario, TipoMovimiento, type GetHistorialInventarioData } from "@/src/dataconnect-generated";
+import { getHistorialInventario, getHistorialInventarioRef, TipoMovimiento, type GetHistorialInventarioData } from "@/src/dataconnect-generated";
 import { dataConnect } from "@/lib/firebase/client";
+import { suscribirConsulta } from "@/lib/firebase/suscripcion";
 import { limitesFechasConsulta } from "@/lib/reportes/fechas";
 import { crearCsvMovimientos } from "@/lib/inventario/movimientos";
 import { leerHistorialCompleto } from "@/lib/inventario/historial";
@@ -41,25 +42,37 @@ export default function HistorialInventario({ insumos, revision }: {
   }), [insumoId, tipo, desde, hasta]);
   useEffect(() => {
     let activo = true;
+    const variables = { ...filtros(), limit: TAMANO, offset: pagina * TAMANO };
+    const aplicar = (data: GetHistorialInventarioData) => {
+      if (!activo) return;
+      const total = data.total[0]?._count ?? 0;
+      if (pagina > 0 && pagina * TAMANO >= total) { setPagina(Math.max(0, Math.ceil(total / TAMANO) - 1)); return; }
+      setDatos(data);
+      setError("");
+      setCargando(false);
+    };
     const cargar = async () => {
       const version = ++solicitud.current;
-      setCargando(true); setError("");
       try {
-        const resultado = await getHistorialInventario(dataConnect, { ...filtros(), limit: TAMANO, offset: pagina * TAMANO }, { fetchPolicy: "SERVER_ONLY" });
-        if (activo && version === solicitud.current) {
-          const total = resultado.data.total[0]?._count ?? 0;
-          if (pagina > 0 && pagina * TAMANO >= total) { setPagina(Math.max(0, Math.ceil(total / TAMANO) - 1)); return; }
-          setDatos(resultado.data);
-        }
+        const resultado = await getHistorialInventario(dataConnect, variables, { fetchPolicy: "SERVER_ONLY" });
+        if (activo && version === solicitud.current) aplicar(resultado.data);
       } catch (e) {
         registrarError("No se pudo cargar el historial de inventario", e);
-        if (activo && version === solicitud.current) { setDatos(null); setError("No se pudo cargar el historial. Intenta nuevamente."); }
-      } finally { if (activo && version === solicitud.current) setCargando(false); }
+        if (activo && version === solicitud.current) { setDatos(null); setError("No se pudo cargar el historial. Intenta nuevamente."); setCargando(false); }
+      }
     };
-    void cargar();
-    const volver = () => { if (document.visibilityState === "visible") void cargar(); };
-    window.addEventListener("focus", volver);
-    return () => { activo = false; window.removeEventListener("focus", volver); };
+    const cancelar = suscribirConsulta(
+      () => getHistorialInventarioRef(dataConnect, variables),
+      {
+        onDatos: aplicar,
+        onError: (e) => {
+          registrarError("No se pudo cargar el historial de inventario", e);
+          if (activo) { setDatos(null); setError("No se pudo cargar el historial. Intenta nuevamente."); setCargando(false); }
+        },
+        respaldo: cargar,
+      },
+    );
+    return () => { activo = false; cancelar(); };
   }, [filtros, pagina, revision, reintento]);
 
   async function exportar() {
